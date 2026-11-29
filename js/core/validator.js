@@ -1,11 +1,6 @@
 /**
-<<<<<<< HEAD
  * js/core/validator.js
  * Kiem tra tinh hop le cua trang thai he thong va cac dieu kien vector (C/C++ style).
-=======
- * Tệp: js/core/validator.js
- * Nhiệm vụ: Kiểm tra tính hợp lệ của dữ liệu và so sánh vector.
->>>>>>> 5b603b9283c5a8f07a65fe0a8d85a3805fa62668
  */
 
 export function isVectorLessOrEqual(vecA, vecB, m) {
@@ -26,7 +21,6 @@ export function isZeroVector(vec, m) {
     return true;
 }
 
-<<<<<<< HEAD
 /**
  * Kiem tra cac rang buoc bat bien (Data Invariants) cua SystemState:
  * 1. Khong am va la so nguyen.
@@ -131,15 +125,11 @@ export function validateRequestPhase1(requestVector, needRow, m, resourceNames) 
         }
     }
 
-=======
-export function validateRequestPhase1(requestVector, needRow, m) {
->>>>>>> 5b603b9283c5a8f07a65fe0a8d85a3805fa62668
     let isValid = isVectorLessOrEqual(requestVector, needRow, m);
     if (isValid === false) {
         let detail = "";
         for (let k = 0; k < m; k++) {
             if (requestVector[k] > needRow[k]) {
-<<<<<<< HEAD
                 if (detail !== "") {
                     detail = detail + ", ";
                 }
@@ -157,23 +147,11 @@ export function validateRequestPhase1(requestVector, needRow, m) {
 }
 
 export function validateRequestPhase2(requestVector, available, m, resourceNames) {
-=======
-                detail += `R${k} (xin ${requestVector[k]} > Need ${needRow[k]}), `;
-            }
-        }
-        return { valid: false, reason: "Vượt quá nhu cầu tối đa (Need) tại: " + detail };
-    }
-    return { valid: true, reason: "" };
-}
-
-export function validateRequestPhase2(requestVector, available, m) {
->>>>>>> 5b603b9283c5a8f07a65fe0a8d85a3805fa62668
     let isValid = isVectorLessOrEqual(requestVector, available, m);
     if (isValid === false) {
         let detail = "";
         for (let k = 0; k < m; k++) {
             if (requestVector[k] > available[k]) {
-<<<<<<< HEAD
                 if (detail !== "") {
                     detail = detail + ", ";
                 }
@@ -189,12 +167,3 @@ export function validateRequestPhase2(requestVector, available, m) {
 
     return { valid: true, reason: "" };
 }
-=======
-                detail += `R${k} (xin ${requestVector[k]} > Available ${available[k]}), `;
-            }
-        }
-        return { valid: false, reason: "Không đủ tài nguyên rảnh (Available) tại: " + detail };
-    }
-    return { valid: true, reason: "" };
-}
->>>>>>> 5b603b9283c5a8f07a65fe0a8d85a3805fa62668

@@ -1,30 +1,16 @@
 /**
-<<<<<<< HEAD
  * js/core/generator.js
  * Sinh yeu cau tai nguyen tu dong (3 che do) va mo phong khi khong co Banker.
-=======
- * Tệp: js/core/generator.js
- * Nhiệm vụ: Sinh yêu cầu tự động (Valid, Unsafe, Invalid) và giả lập không Banker.
->>>>>>> 5b603b9283c5a8f07a65fe0a8d85a3805fa62668
  */
 
 import { isZeroVector, isVectorLessOrEqual } from './validator.js';
 import { calculateNeedMatrix, runSafetyAlgorithm } from './algorithm.js';
-<<<<<<< HEAD
 import { copyVector, copyMatrix, formatVector, getRandomInt } from '../utils/helpers.js';
-=======
-
-function getRandomIntInclusive(minVal, maxVal) {
-    if (maxVal <= minVal) return minVal;
-    return minVal + Math.floor(Math.random() * (maxVal - minVal + 1));
-}
->>>>>>> 5b603b9283c5a8f07a65fe0a8d85a3805fa62668
 
 export function generateRandomRequest(currentState, mode) {
     let n = currentState.n;
     let m = currentState.m;
     let available = currentState.available;
-<<<<<<< HEAD
     let max = currentState.max;
     let allocation = currentState.allocation;
     let need = currentState.need;
@@ -34,10 +20,6 @@ export function generateRandomRequest(currentState, mode) {
     }
 
     // Loc cac tien trinh chua hoan thanh (Need[i] != 0)
-=======
-    let need = currentState.need;
-
->>>>>>> 5b603b9283c5a8f07a65fe0a8d85a3805fa62668
     let activeProcesses = [];
     let activeCount = 0;
     for (let i = 0; i < n; i++) {
@@ -49,7 +31,6 @@ export function generateRandomRequest(currentState, mode) {
 
     if (activeCount === 0) {
         let zeroReq = new Array(m);
-<<<<<<< HEAD
         for (let j = 0; j < m; j++) {
             zeroReq[j] = 0;
         }
@@ -76,21 +57,6 @@ export function generateRandomRequest(currentState, mode) {
         }
 
         if (isZeroVector(requestVec, m) === true) {
-=======
-        for (let j = 0; j < m; j++) zeroReq[j] = 0;
-        return { processId: 0, requestVector: zeroReq, mode: mode };
-    }
-
-    if (mode === "VALID_RANDOM") {
-        let targetPid = activeProcesses[getRandomIntInclusive(0, activeCount - 1)];
-        let requestVec = new Array(m);
-        for (let j = 0; j < m; j++) {
-            let upperBound = need[targetPid][j];
-            if (available[j] < upperBound && available[j] > 0) upperBound = available[j];
-            requestVec[j] = getRandomIntInclusive(0, upperBound);
-        }
-        if (isZeroVector(requestVec, m)) {
->>>>>>> 5b603b9283c5a8f07a65fe0a8d85a3805fa62668
             for (let j = 0; j < m; j++) {
                 if (need[targetPid][j] > 0) {
                     requestVec[j] = 1;
@@ -98,7 +64,6 @@ export function generateRandomRequest(currentState, mode) {
                 }
             }
         }
-<<<<<<< HEAD
 
         return {
             processId: targetPid,
@@ -114,24 +79,11 @@ export function generateRandomRequest(currentState, mode) {
             let pid = activeProcesses[idx];
 
             for (let attempt = 0; attempt < 15; attempt++) {
-=======
-        return { processId: targetPid, requestVector: requestVec, mode: mode };
-    }
-
-    if (mode === "STRESS_UNSAFE") {
-        let max = currentState.max;
-        let allocation = currentState.allocation;
-
-        for (let idx = 0; idx < activeCount; idx++) {
-            let pid = activeProcesses[idx];
-            for (let attempt = 0; attempt < 10; attempt++) {
->>>>>>> 5b603b9283c5a8f07a65fe0a8d85a3805fa62668
                 let candidateReq = new Array(m);
                 let equalsFullNeed = true;
 
                 for (let j = 0; j < m; j++) {
                     let maxAllowed = need[pid][j];
-<<<<<<< HEAD
                     if (available[j] < maxAllowed) {
                         maxAllowed = available[j];
                     }
@@ -152,21 +104,10 @@ export function generateRandomRequest(currentState, mode) {
                             candidateReq[j] = candidateReq[j] - 1;
                             break;
                         }
-=======
-                    if (available[j] < maxAllowed) maxAllowed = available[j];
-                    candidateReq[j] = (attempt === 0) ? maxAllowed : getRandomIntInclusive(0, maxAllowed);
-                    if (candidateReq[j] !== need[pid][j]) equalsFullNeed = false;
-                }
-
-                if (equalsFullNeed) {
-                    for (let j = 0; j < m; j++) {
-                        if (candidateReq[j] > 0) { candidateReq[j]--; break; }
->>>>>>> 5b603b9283c5a8f07a65fe0a8d85a3805fa62668
                     }
                 }
 
                 if (isZeroVector(candidateReq, m) === false) {
-<<<<<<< HEAD
                     let tempAvail = copyVector(available, m);
                     let tempAlloc = copyMatrix(allocation, n, m);
                     let tempNeed = copyMatrix(need, n, m);
@@ -185,44 +126,16 @@ export function generateRandomRequest(currentState, mode) {
                             mode: "STRESS_UNSAFE",
                             description: "Sinh yêu cầu rút cạn tài nguyên rảnh cho P" + pid + ": " + formatVector(candidateReq, m) + " (Ép trạng thái Unsafe để kiểm thử Rollback)."
                         };
-=======
-                    let tempAvail = new Array(m);
-                    let tempAlloc = new Array(n);
-                    let tempNeed = new Array(n);
-
-                    for (let j = 0; j < m; j++) tempAvail[j] = available[j] - candidateReq[j];
-                    for (let i = 0; i < n; i++) {
-                        tempAlloc[i] = new Array(m);
-                        tempNeed[i] = new Array(m);
-                        for (let j = 0; j < m; j++) {
-                            tempAlloc[i][j] = allocation[i][j];
-                            tempNeed[i][j] = need[i][j];
-                        }
-                    }
-                    for (let j = 0; j < m; j++) {
-                        tempAlloc[pid][j] += candidateReq[j];
-                        tempNeed[pid][j] -= candidateReq[j];
-                    }
-
-                    let checkResult = runSafetyAlgorithm(tempAvail, max, tempAlloc, tempNeed, n, m);
-                    if (checkResult.isSafe === false) {
-                        return { processId: pid, requestVector: candidateReq, mode: mode };
->>>>>>> 5b603b9283c5a8f07a65fe0a8d85a3805fa62668
                     }
                 }
             }
         }
-<<<<<<< HEAD
 
         // Neu he thong qua du da tai nguyen, lay muc toi da co the
-=======
-        
->>>>>>> 5b603b9283c5a8f07a65fe0a8d85a3805fa62668
         let fallbackPid = activeProcesses[0];
         let maxDrainReq = new Array(m);
         for (let j = 0; j < m; j++) {
             let limit = need[fallbackPid][j];
-<<<<<<< HEAD
             if (available[j] < limit) {
                 limit = available[j];
             }
@@ -372,31 +285,3 @@ export function simulateWithoutBanker(processId, requestVector, currentState) {
         summary: "Yêu cầu này vốn an toàn nên không có Banker các tiến trình vẫn hoàn thành."
     };
 }
-=======
-            if (available[j] < limit) limit = available[j];
-            maxDrainReq[j] = limit;
-        }
-        return { processId: fallbackPid, requestVector: maxDrainReq, mode: mode };
-    }
-
-    if (mode === "INVALID_EXCEED") {
-        let targetPid = activeProcesses[getRandomIntInclusive(0, activeCount - 1)];
-        let invalidReq = new Array(m);
-        for (let j = 0; j < m; j++) {
-            let baseLimit = need[targetPid][j];
-            if (available[j] < baseLimit) baseLimit = available[j];
-            invalidReq[j] = getRandomIntInclusive(0, baseLimit);
-        }
-        
-        let targetRes = getRandomIntInclusive(0, m - 1);
-        let exceedType = getRandomIntInclusive(0, 1);
-        
-        if (exceedType === 1 && need[targetPid][targetRes] > available[targetRes]) {
-            invalidReq[targetRes] = available[targetRes] + 1;
-        } else {
-            invalidReq[targetRes] = need[targetPid][targetRes] + 1;
-        }
-        return { processId: targetPid, requestVector: invalidReq, mode: mode };
-    }
-}
->>>>>>> 5b603b9283c5a8f07a65fe0a8d85a3805fa62668
