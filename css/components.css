@@ -2,18 +2,18 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 6px;
-    padding: 8px 14px;
+    gap: 5px;
+    padding: 7px 12px;
     border-radius: 6px;
     border: 1px solid transparent;
-    font-size: 0.9rem;
+    font-size: 0.86rem;
     font-weight: 600;
     cursor: pointer;
     transition: background-color 0.15s, border-color 0.15s;
 }
 
 .btn:disabled {
-    opacity: 0.55;
+    opacity: 0.5;
     cursor: not-allowed;
 }
 
@@ -57,16 +57,16 @@
 }
 
 .btn-sm {
-    padding: 5px 10px;
-    font-size: 0.82rem;
+    padding: 5px 9px;
+    font-size: 0.8rem;
 }
 
 .btn-chip {
     background-color: var(--primary-soft);
     color: var(--primary);
     border: 1px solid #bfdbfe;
-    padding: 5px 10px;
-    font-size: 0.82rem;
+    padding: 4px 9px;
+    font-size: 0.8rem;
 }
 
 .btn-chip:hover {
@@ -75,9 +75,9 @@
 
 .badge {
     display: inline-block;
-    padding: 3px 9px;
+    padding: 2px 8px;
     border-radius: 999px;
-    font-size: 0.78rem;
+    font-size: 0.76rem;
     font-weight: 700;
 }
 
@@ -99,14 +99,14 @@
 .simple-table {
     width: 100%;
     border-collapse: collapse;
-    margin-top: 10px;
-    font-size: 0.9rem;
+    margin-top: 8px;
+    font-size: 0.88rem;
 }
 
 .simple-table th,
 .simple-table td {
     border: 1px solid var(--border);
-    padding: 8px 10px;
+    padding: 7px 9px;
     text-align: left;
 }
 
@@ -123,8 +123,8 @@
     display: flex;
     flex-wrap: wrap;
     gap: 8px;
-    margin-bottom: 18px;
-    padding: 12px 16px;
+    margin-bottom: 14px;
+    padding: 10px 14px;
     background: var(--bg-card);
     border: 1px solid var(--border);
     border-radius: var(--radius);
@@ -133,32 +133,28 @@
 .theory-toc a {
     color: var(--primary);
     text-decoration: none;
-    font-size: 0.88rem;
+    font-size: 0.86rem;
     font-weight: 600;
     padding: 4px 10px;
     border-radius: 5px;
     background: var(--primary-soft);
 }
 
-.theory-toc a:hover {
-    background: #dbeafe;
-}
-
 .flowchart-pre {
     background: #0f172a;
     color: #e2e8f0;
-    padding: 14px 16px;
+    padding: 12px 14px;
     border-radius: 6px;
     overflow-x: auto;
     font-family: Consolas, "Courier New", monospace;
-    font-size: 0.84rem;
-    line-height: 1.45;
+    font-size: 0.82rem;
+    line-height: 1.4;
 }
 
 .team-grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-    gap: 16px;
+    gap: 14px;
 }
 
 .member-card {
@@ -170,7 +166,7 @@
     background: var(--primary);
     color: #ffffff;
     font-weight: 700;
-    font-size: 0.78rem;
+    font-size: 0.76rem;
     padding: 2px 8px;
     border-radius: 4px;
     margin-bottom: 6px;
@@ -179,11 +175,11 @@
 .member-role {
     color: var(--primary);
     font-weight: 600;
-    font-size: 0.9rem;
+    font-size: 0.88rem;
     margin-bottom: 6px;
 }
 
 .member-files {
-    font-size: 0.84rem;
-    margin-bottom: 8px;
+    font-size: 0.82rem;
+    margin-bottom: 6px;
 }
