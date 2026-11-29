@@ -8,17 +8,9 @@ export const APP_CONFIG = {
     MAX_PROCESSES: 10,
     MIN_RESOURCES: 2,
     MAX_RESOURCES: 6,
-    DEFAULT_SPEED_MS: 900,
-    MIN_SPEED_MS: 250,
+    DEFAULT_SPEED_MS: 850,
+    MIN_SPEED_MS: 200,
     MAX_SPEED_MS: 2000
-};
-
-export const REQUEST_STATUS_LABELS = {
-    GRANTED_SAFE: "Chấp thuận cấp phát (Safe)",
-    DENIED_UNSAFE_ROLLBACK: "Từ chối & Rollback (Unsafe)",
-    WAIT_INSUFFICIENT_AVAILABLE: "Tạm hoãn - Thiếu Available (Wait)",
-    ERROR_EXCEED_NEED: "Lỗi vi phạm - Vượt Need",
-    ERROR_INVALID_PROCESS: "Lỗi mã tiến trình không hợp lệ"
 };
 
 export const TEAM_MEMBERS = [
@@ -27,28 +19,28 @@ export const TEAM_MEMBERS = [
         name: "Thành viên 1",
         role: "Phụ trách Thuật toán lõi (Core Algorithm)",
         files: "js/core/algorithm.js, js/utils/helpers.js",
-        tasks: "Cài đặt tính ma trận Need, Safety Algorithm, Resource-Request Algorithm và cơ chế Rollback theo quy ước tường minh C/C++."
+        tasks: "Cài đặt tính ma trận Need, Safety Algorithm (có lưu vết ô thiếu tài nguyên), Resource-Request Algorithm và cơ chế Rollback theo chuẩn C/C++."
     },
     {
         id: "TV2",
         name: "Thành viên 2",
-        role: "Phụ trách Dữ liệu, Sinh Request & Kiểm thử",
-        files: "js/core/validator.js, js/core/generator.js, js/core/comparator.js, js/scenarios.js",
-        tasks: "Xây dựng bộ lọc ràng buộc dữ liệu, 3 chế độ sinh yêu cầu tự động, mô-đun đối chiếu đa thuật toán và bộ 10 Test Cases (TC01–TC10)."
+        role: "Phụ trách Sinh tải, Benchmark Hiệu suất & Kiểm thử",
+        files: "js/core/validator.js, js/core/generator.js, js/core/workload.js, js/core/benchmark_engine.js, js/scenarios.js",
+        tasks: "Xây dựng bộ sinh tải có hạt giống (Seeded LCG), động cơ mô phỏng vòng đời đa mức tranh chấp, đo độ phức tạp O(m*n^2) và bộ 10 Test Cases."
     },
     {
         id: "TV3",
         name: "Thành viên 3",
-        role: "Phụ trách Giao diện & Nội dung học thuật",
-        files: "index.html, css/base.css, css/components.css, css/simulation.css",
-        tasks: "Thiết kế khung SPA 5 Tab, biên soạn Tab Lý thuyết trực quan cuộn dọc, Tab Phân tích so sánh và hoàn thiện tài liệu báo cáo."
+        role: "Phụ trách Giao diện, Trực quan hóa & Nội dung học thuật",
+        files: "index.html, css/base.css, css/components.css, css/simulation.css, js/ui/charts.js",
+        tasks: "Thiết kế giao diện 2 cột gọn 1 màn hình cho Tab Mô phỏng, biểu đồ Canvas so sánh hiệu suất Tab 3, nội dung Tab Lý thuyết và báo cáo."
     },
     {
         id: "TV4",
         name: "Thành viên 4",
         role: "Phụ trách Trạng thái & Điều khiển Tương tác",
         files: "js/state.js, js/main.js, js/ui/renderer.js, js/ui/animator.js, js/ui/logger.js",
-        tasks: "Kết nối giao diện với tầng Core, xây dựng bảng ma trận động, bộ điều khiển chạy từng bước (Play/Pause/Next/Prev/Reset) và khung nhật ký."
+        tasks: "Kết nối giao diện với tầng Core, xây dựng thanh Active Step Bar ghim trên bảng ma trận, điều khiển Play/Pause/Next/Prev/Reset và xuất CSV."
     }
 ];
 
@@ -56,9 +48,9 @@ export const ROADMAP_WEEKS = [
     {
         phase: "Giai đoạn 1",
         weeks: "Tuần 1 – 2",
-        title: "Nghiên cứu lý thuyết & Thiết kế kiến trúc",
+        title: "Nghiên cứu lý thuyết & Thiết kế kiến trúc 3 tầng",
         owner: "Cả nhóm (4 thành viên)",
-        deliverable: "Chốt Data Schema 7 cấu trúc dữ liệu, Wireframe 5 Tab, cấu trúc cây thư mục Git."
+        deliverable: "Đặc tả Data Schema, Wireframe 5 Tab, cấu trúc cây thư mục ES Modules."
     },
     {
         phase: "Giai đoạn 2",
@@ -69,23 +61,23 @@ export const ROADMAP_WEEKS = [
     },
     {
         phase: "Giai đoạn 3",
-        weeks: "Tuần 5 – 6",
-        title: "Mở rộng sinh yêu cầu, đối chiếu & Giao diện tĩnh",
-        owner: "TV1, TV2, TV3, TV4",
-        deliverable: "Hoàn thành generator.js (3 chế độ), comparator.js, nội dung Tab 1/3/5 và renderer.js."
+        weeks: "Tuần 5 – 7",
+        title: "Xây dựng bộ sinh tải có Seed & Động cơ Benchmark hiệu suất",
+        owner: "TV1, TV2",
+        deliverable: "Hoàn thành workload.js, benchmark_engine.js đo Acceptance, Deadlock, Utilization và Ops/req."
     },
     {
         phase: "Giai đoạn 4",
-        weeks: "Tuần 7 – 10",
-        title: "Tích hợp Tab Mô phỏng, Chạy từng bước & Tab Kiểm thử",
-        owner: "TV2, TV4, TV1",
-        deliverable: "Chạy mượt Play/Pause/Next/Prev/Reset, Rollback trực quan, biểu đồ Tab 3 và Test Suite Tab 4."
+        weeks: "Tuần 8 – 10",
+        title: "Tích hợp Tab Mô phỏng 1 màn hình, Biểu đồ Tab 3 & Tab Kiểm thử",
+        owner: "TV3, TV4, TV2",
+        deliverable: "Thanh Active Step Bar trên bảng, highlight ô thiếu tài nguyên, biểu đồ Canvas và xuất CSV."
     },
     {
         phase: "Giai đoạn 5",
         weeks: "Tuần 11 – 12",
-        title: "Kiểm thử toàn diện, Báo cáo & Diễn tập bảo vệ",
+        title: "Kiểm thử toàn diện, Báo cáo thực nghiệm & Diễn tập bảo vệ",
         owner: "Cả nhóm (4 thành viên)",
-        deliverable: "100% Test Case PASS, hoàn thiện báo cáo đồ án, README và kịch bản thuyết trình."
+        deliverable: "10/10 Test Case PASS, hoàn thiện báo cáo đồ án và kịch bản thuyết trình."
     }
 ];

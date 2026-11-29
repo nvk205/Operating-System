@@ -7,21 +7,20 @@ import { appState, setSystemState, clearSimulationProgress } from './state.js';
 import { APP_CONFIG } from './config.js';
 import {
     SIMULATOR_SCENARIOS,
-    BENCHMARK_SCENARIO,
     getScenarioById,
     getMasterTestSuite
 } from './scenarios.js';
 import { validateSystemState } from './core/validator.js';
 import { calculateNeedMatrix, runSafetyAlgorithm, processResourceRequest } from './core/algorithm.js';
 import { generateRandomRequest, simulateWithoutBanker } from './core/generator.js';
-import { runComparativeBenchmark } from './core/comparator.js';
+import { runContentionBenchmark, runScalabilityBenchmark } from './core/benchmark_engine.js';
 import {
     renderSimulationWorkspace,
     renderQuickRequests,
     renderStatusBanner,
     renderNoBankerComparison,
     renderStepCounter,
-    renderBenchmarkTab,
+    renderBenchmarkResults,
     renderTestSuiteTable,
     renderProjectInfoTab,
     setRequestFormValues
@@ -47,12 +46,7 @@ import {
 let masterTestSuite = [];
 let testOutcomes = [];
 
-/* ==========================================================================
- * DIEU HUONG 5 TAB DOC LAP
- * ========================================================================== */
-
 function switchTab(targetTabId) {
-    // Tu dong tam dung hoat anh khi roi khoi Tab Mo phong
     if (appState.activeTab === "tab-simulation" && targetTabId !== "tab-simulation") {
         pauseAnimation();
     }
@@ -79,14 +73,20 @@ function switchTab(targetTabId) {
         }
     }
 
+    if (targetTabId === "tab-compare" && appState.lastContentionRows.length > 0) {
+        let metricSel = document.getElementById("bench-chart-metric");
+        let metric = metricSel ? metricSel.value : "utilizationRate";
+        renderBenchmarkResults(appState.lastContentionRows, appState.lastScalabilityRows, metric);
+    }
+
     window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
-/* ==========================================================================
- * DOC VA KIEM TRA DU LIEU NHAP TU TAB 2
- * ========================================================================== */
-
 function syncStateFromMatrixInputs() {
+    if (appState.isEditMode === false) {
+        return true;
+    }
+
     let state = appState.currentSystemState;
     let n = state.n;
     let m = state.m;
@@ -145,24 +145,35 @@ function readRequestForm() {
     return { processId: pid, requestVector: reqVec };
 }
 
-/* ==========================================================================
- * XU LY CAC HANH DONG CHINH TAI TAB 2
- * ========================================================================== */
-
 function loadScenario(scenarioId) {
     pauseAnimation();
+    appState.isEditMode = false;
     let loaded = getScenarioById(scenarioId);
     setSystemState(loaded.state, loaded.quickRequests);
 
     let errBox = document.getElementById("validation-error-box");
     if (errBox) errBox.classList.add("hidden");
 
-    renderSimulationWorkspace(appState.currentSystemState, null, false);
+    renderSimulationWorkspace(appState.currentSystemState, null, false, false);
     renderQuickRequests(appState.quickRequests);
     renderStatusBanner(null, "", "", []);
     renderNoBankerComparison(null);
     renderStepCounter(-1, 0);
     clearLogPanel();
+}
+
+function handleToggleEditMode() {
+    pauseAnimation();
+    if (appState.isEditMode === true) {
+        if (syncStateFromMatrixInputs() === false) {
+            return;
+        }
+        appState.isEditMode = false;
+        appState.initialSnapshot = cloneSystemState(appState.currentSystemState);
+    } else {
+        appState.isEditMode = true;
+    }
+    renderSimulationWorkspace(appState.currentSystemState, null, false, appState.isEditMode);
 }
 
 function handleResizeDimensions() {
@@ -172,7 +183,7 @@ function handleResizeDimensions() {
 
     if (isNaN(newN) || newN < APP_CONFIG.MIN_PROCESSES || newN > APP_CONFIG.MAX_PROCESSES ||
         isNaN(newM) || newM < APP_CONFIG.MIN_RESOURCES || newM > APP_CONFIG.MAX_RESOURCES) {
-        alert("Vui lòng nhập số tiến trình n từ " + APP_CONFIG.MIN_PROCESSES + " đến " + APP_CONFIG.MAX_PROCESSES + " và tài nguyên m từ " + APP_CONFIG.MIN_RESOURCES + " đến " + APP_CONFIG.MAX_RESOURCES + ".");
+        alert("Vui lòng nhập n từ " + APP_CONFIG.MIN_PROCESSES + " đến " + APP_CONFIG.MAX_PROCESSES + " và m từ " + APP_CONFIG.MIN_RESOURCES + " đến " + APP_CONFIG.MAX_RESOURCES + ".");
         return;
     }
 
@@ -200,7 +211,7 @@ function handleResizeDimensions() {
     let customState = {
         scenarioId: "custom",
         title: "Cấu hình tùy chỉnh (" + newN + "x" + newM + ")",
-        description: "Trạng thái tùy chỉnh do người dùng khởi tạo. Bạn có thể sửa trực tiếp các ô số trong bảng.",
+        description: "Trạng thái tùy chỉnh. Đang bật chế độ sửa số liệu để bạn nhập giá trị.",
         n: newN,
         m: newM,
         processNames: buildDefaultProcessNames(newN),
@@ -212,8 +223,9 @@ function handleResizeDimensions() {
         need: needMat
     };
 
+    appState.isEditMode = true;
     setSystemState(customState, []);
-    renderSimulationWorkspace(appState.currentSystemState, null, false);
+    renderSimulationWorkspace(appState.currentSystemState, null, false, true);
     renderQuickRequests([]);
     renderStatusBanner(null, "", "", []);
     renderNoBankerComparison(null);
@@ -224,6 +236,7 @@ function handleResizeDimensions() {
 function handleRunSafetyCheck() {
     pauseAnimation();
     if (syncStateFromMatrixInputs() === false) return;
+    appState.isEditMode = false;
 
     clearSimulationProgress();
     renderNoBankerComparison(null);
@@ -236,9 +249,9 @@ function handleRunSafetyCheck() {
     appState.currentStepIndex = safetyRes.stepLogs.length > 0 ? 0 : -1;
 
     if (safetyRes.isSafe === true) {
-        renderStatusBanner("safe", "HỆ THỐNG AN TOÀN (SAFE STATE)", "Nhấn Next hoặc Tự động chạy (Play) để theo dõi chi tiết từng bước quét.", safetyRes.safeSequence);
+        renderStatusBanner("safe", "HỆ THỐNG AN TOÀN (SAFE STATE)", "Dùng Next hoặc Play trên thanh điều khiển bảng để xem từng bước quét.", safetyRes.safeSequence);
     } else {
-        renderStatusBanner("danger", "HỆ THỐNG KHÔNG AN TOÀN (UNSAFE STATE)", "Không thể hoàn thành toàn bộ tiến trình. Dùng Next/Play để xem điểm bế tắc.", []);
+        renderStatusBanner("danger", "HỆ THỐNG KHÔNG AN TOÀN (UNSAFE STATE)", "Không thể hoàn thành toàn bộ tiến trình. Dùng Next/Play để xem điểm kẹt.", []);
     }
 
     renderCurrentAnimationFrame();
@@ -247,6 +260,7 @@ function handleRunSafetyCheck() {
 function handleSendRequest() {
     pauseAnimation();
     if (syncStateFromMatrixInputs() === false) return;
+    appState.isEditMode = false;
 
     let req = readRequestForm();
     let st = appState.currentSystemState;
@@ -267,12 +281,12 @@ function handleSendRequest() {
         renderCurrentAnimationFrame();
     } else if (reqRes.status === "WAIT_INSUFFICIENT_AVAILABLE") {
         renderStatusBanner("warning", "TẠM HOÃN TIẾN TRÌNH (WAIT)", reqRes.explanation, []);
-        renderSimulationWorkspace(st, null, false);
+        renderSimulationWorkspace(st, null, false, false);
         renderStepCounter(-1, 0);
         renderLogHeader("warning", reqRes.explanation);
     } else {
         renderStatusBanner("danger", "LỖI VI PHẠM YÊU CẦU", reqRes.explanation, []);
-        renderSimulationWorkspace(st, null, false);
+        renderSimulationWorkspace(st, null, false, false);
         renderStepCounter(-1, 0);
         renderLogHeader("danger", reqRes.explanation);
     }
@@ -303,7 +317,91 @@ function handleCompareNoBanker() {
 }
 
 /* ==========================================================================
- * XU LY TAB 4: CHAY BO 10 TEST CASES (TC01 - TC10)
+ * TAB 3: THUC NGHIEM BENCHMARK & XUAT CSV
+ * ========================================================================== */
+
+function executeFullBenchmark() {
+    let n = parseInt(document.getElementById("bench-n").value, 10) || 6;
+    let m = parseInt(document.getElementById("bench-m").value, 10) || 3;
+    let trials = parseInt(document.getElementById("bench-trials").value, 10) || 60;
+    let seed = parseInt(document.getElementById("bench-seed").value, 10) || 2026;
+    let detInterval = parseInt(document.getElementById("bench-det-interval").value, 10) || 6;
+    let metric = document.getElementById("bench-chart-metric").value || "utilizationRate";
+
+    let contentionRows = runContentionBenchmark({
+        n: n,
+        m: m,
+        trials: trials,
+        seed: seed,
+        detInterval: detInterval
+    });
+
+    let scalabilityRows = runScalabilityBenchmark(m, seed, detInterval);
+
+    appState.lastContentionRows = contentionRows;
+    appState.lastScalabilityRows = scalabilityRows;
+
+    renderBenchmarkResults(contentionRows, scalabilityRows, metric);
+}
+
+function exportBenchmarkToCsv() {
+    let cRows = appState.lastContentionRows;
+    let sRows = appState.lastScalabilityRows;
+    if (!cRows || cRows.length === 0) {
+        alert("Vui lòng chạy thực nghiệm trước khi xuất CSV.");
+        return;
+    }
+
+    let lines = [];
+    lines.push("THUC NGHIEM 1: HIEU SUAT THEO MUC DO TRANH CHAP");
+    lines.push("Muc tai,Chien luoc,So phien,Duyet ngay (%),Ty le Deadlock (%),Hieu suat Tai nguyen (%),TB Tien trinh bi Huy,TB Phep so sanh / Req");
+
+    for (let i = 0; i < cRows.length; i++) {
+        let r = cRows[i];
+        lines.push([
+            r.level,
+            r.strategyName,
+            r.trials,
+            r.acceptanceRate,
+            r.deadlockRate,
+            r.utilizationRate,
+            r.avgKillsPerTrial,
+            r.avgOpsPerRequest
+        ].join(","));
+    }
+
+    lines.push("");
+    lines.push("THUC NGHIEM 2: KHA NANG MO RONG O(m * n^2)");
+    lines.push("Quy mo n,Tai nguyen m,Banker Ops/Req,Detection Ops/Req,Naive/Prev Ops/Req,Banker (us),Detection (us),Naive/Prev (us)");
+
+    for (let i = 0; i < sRows.length; i++) {
+        let s = sRows[i];
+        lines.push([
+            s.n,
+            s.m,
+            s.bankerOps,
+            s.detectionOps,
+            s.directOps,
+            s.bankerMicros,
+            s.detectionMicros,
+            s.directMicros
+        ].join(","));
+    }
+
+    let csvContent = "\uFEFF" + lines.join("\n");
+    let blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+    let url = URL.createObjectURL(blob);
+    let link = document.createElement("a");
+    link.href = url;
+    link.download = "banker_benchmark_results.csv";
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+}
+
+/* ==========================================================================
+ * TAB 4: BO 10 TEST CASES (TC01 - TC10)
  * ========================================================================== */
 
 function arraysEqual(arrA, arrB) {
@@ -345,13 +443,12 @@ function executeSingleTestCase(tc) {
     }
 
     if (tc.actionType === "VALIDATOR_CHECK") {
-        // Kiem thu 3 ca nhap sai: so am, Alloc > Max, lech Resource
         let s1 = cloneSystemState(tc.inputState);
         s1.available[0] = -1;
         let r1 = validateSystemState(s1);
 
         let s2 = cloneSystemState(tc.inputState);
-        s2.allocation[0][1] = 6; // Max[0][1] = 5
+        s2.allocation[0][1] = 6;
         let r2 = validateSystemState(s2);
 
         let s3 = cloneSystemState(tc.inputState);
@@ -370,22 +467,21 @@ function executeSingleTestCase(tc) {
     }
 
     if (tc.actionType === "BENCHMARK_CHECK") {
-        let results = runComparativeBenchmark(tc.inputState, tc.requestPayload);
-        let banker = results[0];
-        let naive = results[1];
-        let detection = results[3];
-
-        let ok = (banker.deadlockedProcesses === 0 && banker.grantedImmediate === 1 && banker.delayedOrRollback === 1)
-            && (naive.deadlockedProcesses === 4)
-            && (detection.killedProcesses === 1 && detection.deadlockedProcesses === 0);
-
+        let rows = runContentionBenchmark(tc.requestPayload);
+        let highBanker = null;
+        let highNaive = null;
+        for (let i = 0; i < rows.length; i++) {
+            if (rows[i].level === "HIGH" && rows[i].strategyId === "banker") highBanker = rows[i];
+            if (rows[i].level === "HIGH" && rows[i].strategyId === "naive") highNaive = rows[i];
+        }
+        let ok = highBanker !== null && highNaive !== null && highBanker.deadlockRate === 0 && highNaive.deadlockRate > 0;
         return {
             passed: ok,
-            actualSummary: "Banker: " + banker.deadlockedProcesses + " DL | Naive: " + naive.deadlockedProcesses + " DL | Detection: Kill " + detection.killedProcesses
+            actualSummary: "Banker: " + highBanker.deadlockRate + "% DL | Naive: " + highNaive.deadlockRate + "% DL"
         };
     }
 
-    return { passed: false, actualSummary: "Loại kiểm thử không hỗ trợ" };
+    return { passed: false, actualSummary: "Không hỗ trợ" };
 }
 
 function runAllTests() {
@@ -397,11 +493,10 @@ function runAllTests() {
 }
 
 /* ==========================================================================
- * KHOI TAO UNG DUNG VA GAN SU KIEN
+ * KHOI TAO UNG DUNG
  * ========================================================================== */
 
 function initApp() {
-    // 1. Gan su kien chuyen 5 Tab
     let navButtons = document.querySelectorAll(".nav-tab-btn");
     for (let i = 0; i < navButtons.length; i++) {
         navButtons[i].addEventListener("click", function () {
@@ -409,7 +504,6 @@ function initApp() {
         });
     }
 
-    // 2. Do danh sach kich ban vao dropdown Tab 2
     let scenarioSelect = document.getElementById("scenario-select");
     if (scenarioSelect) {
         let optHtml = "";
@@ -423,7 +517,7 @@ function initApp() {
         });
     }
 
-    // 3. Gan su kien cac nut Tab 2
+    document.getElementById("btn-toggle-edit").addEventListener("click", handleToggleEditMode);
     document.getElementById("btn-apply-size").addEventListener("click", handleResizeDimensions);
     document.getElementById("btn-check-safety").addEventListener("click", handleRunSafetyCheck);
     document.getElementById("btn-send-request").addEventListener("click", handleSendRequest);
@@ -433,17 +527,17 @@ function initApp() {
     document.getElementById("btn-gen-unsafe").addEventListener("click", function () { handleGenerateRequest("STRESS_UNSAFE"); });
     document.getElementById("btn-gen-invalid").addEventListener("click", function () { handleGenerateRequest("INVALID_EXCEED"); });
 
-    // Tu dong tinh lai Need khi sua o ma tran
     document.getElementById("matrices-container").addEventListener("change", function () {
-        if (syncStateFromMatrixInputs() === true) {
-            renderSimulationWorkspace(appState.currentSystemState, null, false);
+        if (appState.isEditMode === true && syncStateFromMatrixInputs() === true) {
+            renderSimulationWorkspace(appState.currentSystemState, null, false, true);
         }
     });
     document.getElementById("vectors-panel").addEventListener("change", function () {
-        syncStateFromMatrixInputs();
+        if (appState.isEditMode === true) {
+            syncStateFromMatrixInputs();
+        }
     });
 
-    // Goi y thu nhanh
     document.getElementById("quick-requests-bar").addEventListener("click", function (e) {
         if (e.target && e.target.classList.contains("quick-req-btn")) {
             let idx = parseInt(e.target.getAttribute("data-index"), 10);
@@ -454,7 +548,6 @@ function initApp() {
         }
     });
 
-    // Thanh dieu khien Animator
     document.getElementById("btn-play-pause").addEventListener("click", togglePlayPause);
     document.getElementById("btn-step-prev").addEventListener("click", stepPrev);
     document.getElementById("btn-step-next").addEventListener("click", stepNext);
@@ -466,20 +559,22 @@ function initApp() {
         speedSlider.value = String(APP_CONFIG.DEFAULT_SPEED_MS);
         speedSlider.addEventListener("input", function () {
             let ms = parseInt(this.value, 10);
-            if (speedLabel) speedLabel.textContent = ms + " ms";
+            if (speedLabel) speedLabel.textContent = ms + "ms";
             setAnimationSpeed(ms);
         });
     }
 
-    // 4. Khoi tao Tab 3 (Doi chieu da thuat toan)
-    let benchInitial = runComparativeBenchmark(BENCHMARK_SCENARIO.baseState, BENCHMARK_SCENARIO.requestList);
-    renderBenchmarkTab(BENCHMARK_SCENARIO, benchInitial);
-    document.getElementById("btn-run-benchmark").addEventListener("click", function () {
-        let res = runComparativeBenchmark(BENCHMARK_SCENARIO.baseState, BENCHMARK_SCENARIO.requestList);
-        renderBenchmarkTab(BENCHMARK_SCENARIO, res);
+    // Tab 3: Benchmark
+    document.getElementById("btn-run-benchmark").addEventListener("click", executeFullBenchmark);
+    document.getElementById("btn-export-csv").addEventListener("click", exportBenchmarkToCsv);
+    document.getElementById("bench-chart-metric").addEventListener("change", function () {
+        if (appState.lastContentionRows.length > 0) {
+            renderBenchmarkResults(appState.lastContentionRows, appState.lastScalabilityRows, this.value);
+        }
     });
+    executeFullBenchmark();
 
-    // 5. Khoi tao Tab 4 (Bo 10 Test Cases)
+    // Tab 4: Test Suite
     masterTestSuite = getMasterTestSuite();
     testOutcomes = new Array(masterTestSuite.length);
     renderTestSuiteTable(masterTestSuite, testOutcomes);
@@ -495,8 +590,9 @@ function initApp() {
             let idx = parseInt(e.target.getAttribute("data-index"), 10);
             let tc = masterTestSuite[idx];
             if (tc) {
+                appState.isEditMode = false;
                 setSystemState(tc.inputState, []);
-                renderSimulationWorkspace(appState.currentSystemState, null, false);
+                renderSimulationWorkspace(appState.currentSystemState, null, false, false);
                 renderQuickRequests([]);
                 renderStatusBanner(null, "", "", []);
                 renderNoBankerComparison(null);
@@ -509,10 +605,10 @@ function initApp() {
         }
     });
 
-    // 6. Khoi tao Tab 5 (Thong tin nhom & lo trinh)
+    // Tab 5: Project Info
     renderProjectInfoTab();
 
-    // 7. Nap kich ban mac dinh cho Tab 2
+    // Nap kich ban mac dinh tai Tab 2
     loadScenario(SIMULATOR_SCENARIOS[0].state.scenarioId);
 }
 

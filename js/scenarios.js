@@ -1,9 +1,10 @@
 /**
  * js/scenarios.js
- * Kho du lieu kich ban mo phong (Tab 2), kich ban doi chieu (Tab 3) va 10 Test Cases (Tab 4).
+ * Kho du lieu kich ban mo phong (Tab 2) va 10 Test Cases (Tab 4).
  */
 
 import { calculateNeedMatrix } from './core/algorithm.js';
+import { runContentionBenchmark } from './core/benchmark_engine.js';
 import { cloneSystemState } from './utils/helpers.js';
 
 function makeState(id, title, description, n, m, processNames, resourceNames, resource, available, max, allocation) {
@@ -29,10 +30,10 @@ export const SIMULATOR_SCENARIOS = [
         state: makeState(
             "silberschatz_classic",
             "Kịch bản 1: Hệ điều hành chuẩn (Silberschatz 5x3 — Safe)",
-            "5 tiến trình (P0–P4) dùng chung 3 loại tài nguyên phần cứng (A: 10, B: 5, C: 7). Phù hợp để thử cấp phát Safe (P1 xin 1,0,2), Wait (P4 xin 3,3,0) và Rollback (P0 xin 0,2,0).",
+            "5 tiến trình (P0–P4) dùng chung 3 loại tài nguyên (A: 10, B: 5, C: 7). Thử cấp phát Safe (P1 xin 1,0,2), Wait (P4 xin 3,3,0) và Rollback (P0 xin 0,2,0).",
             5, 3,
             ["P0", "P1", "P2", "P3", "P4"],
-            ["A (CPU)", "B (RAM)", "C (I/O)"],
+            ["A", "B", "C"],
             [10, 5, 7],
             [3, 3, 2],
             [
@@ -52,15 +53,15 @@ export const SIMULATOR_SCENARIOS = [
         ),
         quickRequests: [
             { label: "P1 xin (1, 0, 2) [Safe]", processId: 1, request: [1, 0, 2] },
-            { label: "P4 xin (3, 3, 0) [Wait sau khi P1 cấp]", processId: 4, request: [3, 3, 0] },
-            { label: "P0 xin (0, 2, 0) [Unsafe sau khi P1 cấp]", processId: 0, request: [0, 2, 0] }
+            { label: "P4 xin (3, 3, 0) [Wait sau P1]", processId: 4, request: [3, 3, 0] },
+            { label: "P0 xin (0, 2, 0) [Rollback sau P1]", processId: 0, request: [0, 2, 0] }
         ]
     },
     {
         state: makeState(
             "os_hardware_5x4",
             "Kịch bản 2: Phân bổ Phần cứng 4 Tài nguyên (CS401 Ex1 — Safe)",
-            "5 tiến trình cạnh tranh 4 loại tài nguyên (A, B, C, D) với kho rảnh Available = (1, 5, 2, 0). Dùng để kiểm chứng trường hợp nhiều loại tài nguyên và chặn lỗi vượt Need.",
+            "5 tiến trình cạnh tranh 4 loại tài nguyên (A, B, C, D) với Available = (1, 5, 2, 0). Kiểm chứng nhiều loại tài nguyên và lỗi vượt Need.",
             5, 4,
             ["P0", "P1", "P2", "P3", "P4"],
             ["A", "B", "C", "D"],
@@ -90,7 +91,7 @@ export const SIMULATOR_SCENARIOS = [
         state: makeState(
             "unsafe_init_4x3",
             "Kịch bản 3: Trạng thái Không an toàn ngay từ T0 (CS401 Ex2 — Unsafe)",
-            "4 tiến trình và 3 tài nguyên với Available = (2, 1, 1). P0, P2, P3 hoàn thành được nhưng P1 bị mắc kẹt do thiếu tài nguyên B (cần 3 > tối đa thu hồi 1).",
+            "4 tiến trình và 3 tài nguyên với Available = (2, 1, 1). P0, P2, P3 chạy được nhưng P1 bị mắc kẹt do thiếu tài nguyên B (cần 3 > tối đa thu hồi 1).",
             4, 3,
             ["P0", "P1", "P2", "P3"],
             ["A", "B", "C"],
@@ -113,37 +114,6 @@ export const SIMULATOR_SCENARIOS = [
     }
 ];
 
-export const BENCHMARK_SCENARIO = {
-    title: "Bài toán Đối chiếu Đa thuật toán (4 Tiến trình x 3 Tài nguyên)",
-    description: "Cùng trạng thái gốc an toàn T0 với Resource = (6, 4, 4), Available = (2, 1, 1) và chuỗi 2 yêu cầu liên tiếp: t=1 P1 xin (1,0,0), t=2 P2 xin (1,0,0).",
-    baseState: makeState(
-        "benchmark_4x3",
-        "Kịch bản Đối chiếu 4x3",
-        "Trạng thái gốc dùng chung cho cả 4 chiến lược xử lý Deadlock.",
-        4, 3,
-        ["P0", "P1", "P2", "P3"],
-        ["R0", "R1", "R2"],
-        [6, 4, 4],
-        [2, 1, 1],
-        [
-            [3, 2, 1],
-            [3, 2, 2],
-            [4, 2, 3],
-            [2, 2, 2]
-        ],
-        [
-            [1, 1, 0],
-            [1, 0, 1],
-            [1, 1, 1],
-            [1, 1, 1]
-        ]
-    ),
-    requestList: [
-        { processId: 1, request: [1, 0, 0], note: "t=1: P1 xin thêm 1 đơn vị R0" },
-        { processId: 2, request: [1, 0, 0], note: "t=2: P2 xin thêm 1 đơn vị R0 (Đẩy kho R0 về 0)" }
-    ]
-};
-
 export function getScenarioById(id) {
     for (let i = 0; i < SIMULATOR_SCENARIOS.length; i++) {
         if (SIMULATOR_SCENARIOS[i].state.scenarioId === id) {
@@ -159,15 +129,11 @@ export function getScenarioById(id) {
     };
 }
 
-/**
- * Bo 10 Test Cases chuan (TC01 - TC10) cho Tab 4
- */
 export function getMasterTestSuite() {
     let tc01State = cloneSystemState(SIMULATOR_SCENARIOS[0].state);
     let tc02State = cloneSystemState(SIMULATOR_SCENARIOS[1].state);
     let tc03State = cloneSystemState(SIMULATOR_SCENARIOS[2].state);
 
-    // Trang thai ngay sau TC04 (sau khi P1 nhan (1, 0, 2))
     let afterTC04State = makeState(
         "after_tc04",
         "Trạng thái sau TC04 (P1 đã nhận 1,0,2)",
@@ -196,7 +162,7 @@ export function getMasterTestSuite() {
     let tc09State = makeState(
         "boundary_zero_avail",
         "Trường hợp biên Available = (0, 0)",
-        "Kho rảnh bằng 0 nhưng P2 có Need = (0, 0) sẵn sàng kết thúc và mở khóa hệ thống.",
+        "Kho rảnh bằng 0 nhưng P2 có Need = (0, 0) sẵn sàng kết thúc.",
         3, 2,
         ["P0", "P1", "P2"],
         ["R0", "R1"],
@@ -316,14 +282,14 @@ export function getMasterTestSuite() {
         },
         {
             testId: "TC10",
-            group: "Benchmark",
-            title: "Đối chiếu 4 chiến lược trên bài toán 4x3 (t=1 P1, t=2 P2)",
+            group: "Benchmark Engine",
+            title: "Kiểm chứng Benchmark đa phiên (Seed 2026, HIGH contention, 20 trials)",
             actionType: "BENCHMARK_CHECK",
-            inputState: cloneSystemState(BENCHMARK_SCENARIO.baseState),
-            requestPayload: BENCHMARK_SCENARIO.requestList,
+            inputState: null,
+            requestPayload: { n: 6, m: 3, trials: 20, seed: 2026, detInterval: 6 },
             expectedStatus: "BENCHMARK_PASS",
             expectedSequence: [],
-            expectedSummary: "Banker: 0 DL | Naive: 4 DL | Detection: Kill 1"
+            expectedSummary: "Banker: 0% DL | Naive > 0% DL"
         }
     ];
 }

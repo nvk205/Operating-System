@@ -7,10 +7,11 @@ import { APP_CONFIG } from './config.js';
 import { cloneSystemState } from './utils/helpers.js';
 
 export const appState = {
-    activeTab: "tab-theory",
+    activeTab: "tab-simulation",
     currentSystemState: null,
     initialSnapshot: null,
     quickRequests: [],
+    isEditMode: false,
     currentStepLogs: [],
     currentStepIndex: -1,
     isAnimating: false,
@@ -18,7 +19,9 @@ export const appState = {
     speedMs: APP_CONFIG.DEFAULT_SPEED_MS,
     lastSafetyResult: null,
     lastRequestResult: null,
-    lastNoBankerResult: null
+    lastNoBankerResult: null,
+    lastContentionRows: [],
+    lastScalabilityRows: []
 };
 
 export function setSystemState(newState, quickRequests) {
