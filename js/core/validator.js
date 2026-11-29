@@ -21,12 +21,6 @@ export function isZeroVector(vec, m) {
     return true;
 }
 
-/**
- * Kiem tra cac rang buoc bat bien (Data Invariants) cua SystemState:
- * 1. Khong am va la so nguyen.
- * 2. Allocation[i][j] <= Max[i][j].
- * 3. Resource[j] == Available[j] + Tong(Allocation[i][j]).
- */
 export function validateSystemState(state) {
     let n = state.n;
     let m = state.m;
@@ -43,7 +37,6 @@ export function validateSystemState(state) {
         };
     }
 
-    // 1. Kiem tra Available va Resource khong am
     for (let j = 0; j < m; j++) {
         if (!Number.isInteger(available[j]) || available[j] < 0) {
             return {
@@ -63,7 +56,6 @@ export function validateSystemState(state) {
         }
     }
 
-    // 2. Kiem tra tung o trong Max va Allocation
     for (let i = 0; i < n; i++) {
         for (let j = 0; j < m; j++) {
             if (!Number.isInteger(max[i][j]) || max[i][j] < 0) {
@@ -90,7 +82,6 @@ export function validateSystemState(state) {
         }
     }
 
-    // 3. Kiem tra bao toan tong tai nguyen Resource[j] = Available[j] + sum(Allocation[i][j])
     if (resource !== undefined && resource !== null) {
         for (let j = 0; j < m; j++) {
             let sumAlloc = 0;
@@ -134,7 +125,7 @@ export function validateRequestPhase1(requestVector, needRow, m, resourceNames) 
                     detail = detail + ", ";
                 }
                 let rName = resourceNames ? resourceNames[k] : ("R" + k);
-                detail = detail + rName + " (yêu cầu " + requestVector[k] + " > Need là " + needRow[k] + ")";
+                detail = detail + rName + " (xin " + requestVector[k] + " > Need " + needRow[k] + ")";
             }
         }
         return {
@@ -156,7 +147,7 @@ export function validateRequestPhase2(requestVector, available, m, resourceNames
                     detail = detail + ", ";
                 }
                 let rName = resourceNames ? resourceNames[k] : ("R" + k);
-                detail = detail + rName + " (yêu cầu " + requestVector[k] + " > Available là " + available[k] + ")";
+                detail = detail + rName + " (xin " + requestVector[k] + " > Available " + available[k] + ")";
             }
         }
         return {

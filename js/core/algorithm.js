@@ -1,7 +1,8 @@
 /**
  * js/core/algorithm.js
- * Cai dat thuat toan Banker cua Dijkstra theo phong cach C/C++ tuong minh.
- * Quy uoc: Chi dung vong lap for/while, mang 1D/2D va if/else.
+ * Thuat toan Banker cua Dijkstra theo phong cach C/C++ tuong minh.
+ * Ghi nhan chi tiet tung buoc, cac cot tai nguyen bi thieu (shortageCols)
+ * va so phep so sanh co so (operationCount) phuc vu danh gia hieu suat.
  */
 
 import { isVectorLessOrEqual, validateRequestPhase1, validateRequestPhase2 } from './validator.js';
@@ -24,7 +25,6 @@ export function runSafetyAlgorithm(available, max, allocation, need, n, m, resou
         currentNeed = calculateNeedMatrix(max, allocation, n, m);
     }
 
-    // Buoc 1: Khoi tao Work = Available va Finish[i] = false
     let work = copyVector(available, m);
     let finish = new Array(n);
     for (let i = 0; i < n; i++) {
@@ -37,22 +37,33 @@ export function runSafetyAlgorithm(available, max, allocation, need, n, m, resou
     let stepIndex = 0;
     let passNumber = 1;
     let foundProcessInPass = true;
+    let operationCount = 0;
 
-    // Buoc 2 & 3: Lap tim tien trinh chua xong co Need[i] <= Work
     while (safeCount < n && foundProcessInPass === true) {
         foundProcessInPass = false;
 
         for (let i = 0; i < n; i++) {
             if (finish[i] === false) {
                 let workBefore = copyVector(work, m);
-                let canExecute = isVectorLessOrEqual(currentNeed[i], work, m);
+                let shortageCols = [];
+                let shortageCount = 0;
+                let canExecute = true;
+
+                // Kiem tra tung loai tai nguyen j va dem so phep so sanh
+                for (let j = 0; j < m; j++) {
+                    operationCount = operationCount + 1;
+                    if (currentNeed[i][j] > work[j]) {
+                        canExecute = false;
+                        shortageCols[shortageCount] = j;
+                        shortageCount = shortageCount + 1;
+                    }
+                }
 
                 let needStr = formatVector(currentNeed[i], m);
                 let workBeforeStr = formatVector(workBefore, m);
                 let allocStr = formatVector(allocation[i], m);
 
                 if (canExecute === true) {
-                    // Gia dinh Pi chay xong va giai phong Allocation[i]
                     for (let j = 0; j < m; j++) {
                         work[j] = work[j] + allocation[i][j];
                     }
@@ -74,8 +85,10 @@ export function runSafetyAlgorithm(available, max, allocation, need, n, m, resou
                         pass: passNumber,
                         processId: i,
                         status: "SELECTED",
+                        shortageCols: [],
+                        shortSummary: "Vòng " + passNumber + " — Xét P" + i + ": Need " + needStr + " <= Work " + workBeforeStr + " → CHỌN P" + i + " (Work mới = " + workAfterStr + ")",
                         comparisonText: "Need[P" + i + "] = " + needStr + " <= Work = " + workBeforeStr,
-                        reason: "Thỏa mãn Need <= Work. Cấp tài nguyên cho P" + i + " hoàn thành và thu hồi Allocation = " + allocStr + " -> Work mới = " + workAfterStr + ".",
+                        reason: "Thỏa mãn Need <= Work. Cấp tài nguyên cho P" + i + " chạy xong và thu hồi Allocation = " + allocStr + " -> Work mới = " + workAfterStr + ".",
                         needVector: copyVector(currentNeed[i], m),
                         workBefore: workBefore,
                         allocationVector: copyVector(allocation[i], m),
@@ -85,14 +98,13 @@ export function runSafetyAlgorithm(available, max, allocation, need, n, m, resou
                     stepIndex = stepIndex + 1;
                 } else {
                     let shortageDetail = "";
-                    for (let k = 0; k < m; k++) {
-                        if (currentNeed[i][k] > workBefore[k]) {
-                            if (shortageDetail !== "") {
-                                shortageDetail = shortageDetail + ", ";
-                            }
-                            let rName = resourceNames ? resourceNames[k] : ("R" + k);
-                            shortageDetail = shortageDetail + rName + " (cần " + currentNeed[i][k] + " > có " + workBefore[k] + ")";
+                    for (let s = 0; s < shortageCount; s++) {
+                        let colIdx = shortageCols[s];
+                        if (shortageDetail !== "") {
+                            shortageDetail = shortageDetail + ", ";
                         }
+                        let rName = resourceNames ? resourceNames[colIdx] : ("R" + colIdx);
+                        shortageDetail = shortageDetail + rName + " (" + currentNeed[i][colIdx] + " > " + workBefore[colIdx] + ")";
                     }
 
                     let finishSnapshot = new Array(n);
@@ -105,8 +117,10 @@ export function runSafetyAlgorithm(available, max, allocation, need, n, m, resou
                         pass: passNumber,
                         processId: i,
                         status: "WAITING",
+                        shortageCols: shortageCols,
+                        shortSummary: "Vòng " + passNumber + " — Xét P" + i + ": Thiếu tại " + shortageDetail + " → P" + i + " TẠM CHỜ",
                         comparisonText: "Need[P" + i + "] = " + needStr + " > Work = " + workBeforeStr,
-                        reason: "Thiếu tài nguyên tại " + shortageDetail + ". Tiến trình P" + i + " phải tạm chờ.",
+                        reason: "Không đủ tài nguyên tại " + shortageDetail + ". Tiến trình P" + i + " phải tạm chờ.",
                         needVector: copyVector(currentNeed[i], m),
                         workBefore: workBefore,
                         allocationVector: copyVector(allocation[i], m),
@@ -121,7 +135,6 @@ export function runSafetyAlgorithm(available, max, allocation, need, n, m, resou
         passNumber = passNumber + 1;
     }
 
-    // Buoc 4: Kiem tra tat ca Finish[i] == true
     let isSystemSafe = true;
     let uncompletedProcesses = [];
     let uncompletedCount = 0;
@@ -134,20 +147,16 @@ export function runSafetyAlgorithm(available, max, allocation, need, n, m, resou
         }
     }
 
-    let finalSafeSequence = [];
-    if (isSystemSafe === true) {
-        finalSafeSequence = safeSequence;
-    }
-
     return {
         isSafe: isSystemSafe,
         status: isSystemSafe ? "SAFE" : "UNSAFE",
-        safeSequence: finalSafeSequence,
+        safeSequence: isSystemSafe ? safeSequence : [],
         completedCount: safeCount,
         uncompletedProcesses: uncompletedProcesses,
         finalWork: work,
         finish: finish,
-        stepLogs: stepLogs
+        stepLogs: stepLogs,
+        operationCount: operationCount
     };
 }
 
@@ -173,8 +182,8 @@ export function processResourceRequest(processId, requestVector, currentState) {
             rollbackPerformed: false,
             safeSequence: [],
             stepLogs: [],
-            pretendStateSummary: null,
-            explanation: "Lỗi: Mã tiến trình P" + processId + " không tồn tại trong hệ thống."
+            operationCount: 0,
+            explanation: "Lỗi: Mã tiến trình P" + processId + " không tồn tại."
         };
     }
 
@@ -192,7 +201,7 @@ export function processResourceRequest(processId, requestVector, currentState) {
             rollbackPerformed: false,
             safeSequence: [],
             stepLogs: [],
-            pretendStateSummary: null,
+            operationCount: m,
             explanation: "Từ chối (Lỗi vi phạm): P" + processId + " yêu cầu " + reqStr + " — " + phase1.reason + "."
         };
     }
@@ -207,12 +216,12 @@ export function processResourceRequest(processId, requestVector, currentState) {
             rollbackPerformed: false,
             safeSequence: [],
             stepLogs: [],
-            pretendStateSummary: null,
-            explanation: "Tạm hoãn (Wait): P" + processId + " yêu cầu " + reqStr + " — " + phase2.reason + ". Tiến trình phải đợi tiến trình khác giải phóng tài nguyên."
+            operationCount: 2 * m,
+            explanation: "Tạm hoãn (Wait): P" + processId + " yêu cầu " + reqStr + " — " + phase2.reason + ". Tiến trình phải đợi."
         };
     }
 
-    // Buoc 3: Sao luu trang thai cu va Gia lap cap phat (Pretend Allocation)
+    // Buoc 3: Gia lap cap phat (Pretend Allocation)
     let backupAvailable = copyVector(available, m);
     let backupAllocationRow = copyVector(allocation[processId], m);
     let backupNeedRow = copyVector(need[processId], m);
@@ -224,11 +233,10 @@ export function processResourceRequest(processId, requestVector, currentState) {
     }
 
     let pretendAvailStr = formatVector(available, m);
-    let pretendAllocStr = formatVector(allocation[processId], m);
-    let pretendNeedStr = formatVector(need[processId], m);
 
     // Buoc 4: Chay Safety Algorithm tren trang thai gia lap
     let safetyResult = runSafetyAlgorithm(available, max, allocation, need, n, m, resourceNames);
+    let totalOps = (2 * m) + safetyResult.operationCount;
 
     if (safetyResult.isSafe === true) {
         let seqStr = formatSequence(safetyResult.safeSequence);
@@ -240,18 +248,11 @@ export function processResourceRequest(processId, requestVector, currentState) {
             safeSequence: safetyResult.safeSequence,
             uncompletedProcesses: [],
             stepLogs: safetyResult.stepLogs,
-            pretendStateSummary: {
-                processId: processId,
-                requestStr: reqStr,
-                availableBefore: availBeforeStr,
-                availableAfterPretend: pretendAvailStr,
-                allocationRowAfterPretend: pretendAllocStr,
-                needRowAfterPretend: pretendNeedStr
-            },
-            explanation: "Chấp thuận cấp phát: Cấp " + reqStr + " cho P" + processId + " (Available còn " + pretendAvailStr + "), hệ thống vẫn ở Trạng thái An toàn (Safe) với chuỗi " + seqStr + "."
+            operationCount: totalOps,
+            explanation: "Chấp thuận cấp phát: Cấp " + reqStr + " cho P" + processId + " (Available còn " + pretendAvailStr + "), hệ thống duy trì Safe State với chuỗi " + seqStr + "."
         };
     } else {
-        // Bat buoc Rollback khoi phuc nguyen trang 3 ma tran
+        // Bat buoc Rollback khoi phuc nguyen trang
         for (let j = 0; j < m; j++) {
             available[j] = backupAvailable[j];
             allocation[processId][j] = backupAllocationRow[j];
@@ -278,18 +279,8 @@ export function processResourceRequest(processId, requestVector, currentState) {
             safeSequence: [],
             uncompletedProcesses: safetyResult.uncompletedProcesses,
             stepLogs: safetyResult.stepLogs,
-            pretendStateSummary: {
-                processId: processId,
-                requestStr: reqStr,
-                availableBefore: availBeforeStr,
-                availableAfterPretend: pretendAvailStr,
-                allocationRowAfterPretend: pretendAllocStr,
-                needRowAfterPretend: pretendNeedStr,
-                restoredAvailable: availBeforeStr,
-                restoredAllocationRow: formatVector(backupAllocationRow, m),
-                restoredNeedRow: needBeforeStr
-            },
-            explanation: "Từ chối & Rollback: Nếu cấp " + reqStr + " cho P" + processId + ", kho rảnh chỉ còn " + pretendAvailStr + ". Safety Algorithm dừng tại Work = " + finalWorkStr + " và kẹt các tiến trình: " + blockedText + ". Đã hoàn tác về Available = " + availBeforeStr + " để tránh nguy cơ Deadlock."
+            operationCount: totalOps,
+            explanation: "Từ chối & Rollback: Nếu cấp " + reqStr + " cho P" + processId + ", kho rảnh còn " + pretendAvailStr + ". Safety Algorithm dừng tại Work = " + finalWorkStr + " và kẹt: " + blockedText + ". Đã hoàn tác về Available = " + availBeforeStr + " (Need = " + needBeforeStr + ")."
         };
     }
 }

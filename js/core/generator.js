@@ -19,7 +19,6 @@ export function generateRandomRequest(currentState, mode) {
         need = calculateNeedMatrix(max, allocation, n, m);
     }
 
-    // Loc cac tien trinh chua hoan thanh (Need[i] != 0)
     let activeProcesses = [];
     let activeCount = 0;
     for (let i = 0; i < n; i++) {
@@ -42,7 +41,6 @@ export function generateRandomRequest(currentState, mode) {
         };
     }
 
-    // CHE DO 1: VALID_RANDOM
     if (mode === "VALID_RANDOM") {
         let randIdx = getRandomInt(0, activeCount - 1);
         let targetPid = activeProcesses[randIdx];
@@ -73,7 +71,6 @@ export function generateRandomRequest(currentState, mode) {
         };
     }
 
-    // CHE DO 2: STRESS_UNSAFE
     if (mode === "STRESS_UNSAFE") {
         for (let idx = 0; idx < activeCount; idx++) {
             let pid = activeProcesses[idx];
@@ -97,7 +94,6 @@ export function generateRandomRequest(currentState, mode) {
                     }
                 }
 
-                // Giu lai it nhat 1 don vi Need de tien trinh khong hoan thanh ngay lap tuc
                 if (equalsFullNeed === true) {
                     for (let j = 0; j < m; j++) {
                         if (candidateReq[j] > 0) {
@@ -131,7 +127,6 @@ export function generateRandomRequest(currentState, mode) {
             }
         }
 
-        // Neu he thong qua du da tai nguyen, lay muc toi da co the
         let fallbackPid = activeProcesses[0];
         let maxDrainReq = new Array(m);
         for (let j = 0; j < m; j++) {
@@ -145,11 +140,11 @@ export function generateRandomRequest(currentState, mode) {
             processId: fallbackPid,
             requestVector: maxDrainReq,
             mode: "STRESS_UNSAFE",
-            description: "Hệ thống hiện khá dư tài nguyên; sinh yêu cầu tối đa cho P" + fallbackPid + ": " + formatVector(maxDrainReq, m)
+            description: "Hệ thống hiện dư tài nguyên; sinh yêu cầu tối đa cho P" + fallbackPid + ": " + formatVector(maxDrainReq, m)
         };
     }
 
-    // CHE DO 3: INVALID_EXCEED
+    // INVALID_EXCEED
     let randIdx = getRandomInt(0, activeCount - 1);
     let targetPid = activeProcesses[randIdx];
     let invalidReq = new Array(m);
@@ -208,7 +203,6 @@ export function simulateWithoutBanker(processId, requestVector, currentState) {
         };
     }
 
-    // Cap phat ngay lap tuc khong kiem tra an toan
     let availBeforeStr = formatVector(simAvailable, m);
     for (let j = 0; j < m; j++) {
         simAvailable[j] = simAvailable[j] - requestVector[j];
