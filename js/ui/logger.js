@@ -6,7 +6,7 @@
 export function clearLogPanel() {
     let container = document.getElementById("sim-log-list");
     if (container) {
-        container.innerHTML = '<div class="log-empty">Chưa có bước chạy nào. Nhấn <strong>Kiểm tra an toàn</strong> hoặc gửi một <strong>Yêu cầu tài nguyên</strong> để bắt đầu.</div>';
+        container.innerHTML = '<div class="log-empty">Nhấn <strong>Kiểm tra an toàn</strong> hoặc gửi một <strong>Yêu cầu tài nguyên</strong> để xem giải thích từng bước.</div>';
     }
 }
 

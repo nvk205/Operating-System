@@ -1,21 +1,23 @@
 /**
  * js/ui/renderer.js
- * Ve cac bang ma tran, trang thai mo phong (Tab 2), doi chieu (Tab 3),
- * bang kiem thu (Tab 4) va thong tin du an (Tab 5).
+ * Ve giao dien Tab 2 (compact 1 man hinh + highlight o thieu tai nguyen),
+ * Tab 3 (bang dinh luong + bieu do), Tab 4 (Test Suite) va Tab 5.
  */
 
 import { formatVector, formatSequence } from '../utils/helpers.js';
 import { TEAM_MEMBERS, ROADMAP_WEEKS } from '../config.js';
+import { drawContentionChart, drawScalabilityChart } from './charts.js';
 
-export function renderSimulationWorkspace(state, activeStepLog, isLocked) {
+export function renderSimulationWorkspace(state, activeStepLog, isLocked, isEditMode) {
     let n = state.n;
     let m = state.m;
     let disabledAttr = isLocked ? " disabled" : "";
 
-    // 1. Cap nhat o kich thuoc n, m va mo ta kich ban
     let inputN = document.getElementById("input-n");
     let inputM = document.getElementById("input-m");
     let descEl = document.getElementById("scenario-description");
+    let editBtn = document.getElementById("btn-toggle-edit");
+
     if (inputN) {
         inputN.value = n;
         inputN.disabled = isLocked;
@@ -27,43 +29,75 @@ export function renderSimulationWorkspace(state, activeStepLog, isLocked) {
     if (descEl) {
         descEl.textContent = state.description || "";
     }
+    if (editBtn) {
+        editBtn.disabled = isLocked;
+        if (isEditMode === true) {
+            editBtn.textContent = "Xong chỉnh sửa";
+            editBtn.classList.add("btn-primary");
+            editBtn.classList.remove("btn-outline");
+        } else {
+            editBtn.textContent = "Sửa ma trận";
+            editBtn.classList.add("btn-outline");
+            editBtn.classList.remove("btn-primary");
+        }
+    }
 
-    // 2. Ve hang Resource, Available va Work hien tai
+    // 1. Cap nhat thanh giai thich buoc hien hanh ngay tren bang
+    let stepFocusEl = document.getElementById("active-step-focus");
+    if (stepFocusEl) {
+        if (activeStepLog) {
+            stepFocusEl.textContent = activeStepLog.shortSummary;
+            stepFocusEl.className = activeStepLog.status === "SELECTED"
+                ? "step-focus-text focus-safe"
+                : "step-focus-text focus-warn";
+        } else {
+            stepFocusEl.textContent = "Sẵn sàng: Bấm 'Kiểm tra an toàn' hoặc 'Gửi yêu cầu' để quan sát từng bước.";
+            stepFocusEl.className = "step-focus-text";
+        }
+    }
+
+    // 2. Ve hang Resource, Available va Work dang bang ngang sieu gon
     let vecContainer = document.getElementById("vectors-panel");
     if (vecContainer) {
         let workVec = activeStepLog ? activeStepLog.workAfter : state.available;
-        let html = '<div class="vector-grid">';
+        let shortageCols = (activeStepLog && activeStepLog.shortageCols) ? activeStepLog.shortageCols : [];
+
+        let html = '<div class="vector-strip">';
 
         // Resource[m]
-        html = html + '<div class="vector-card"><div class="vector-title">Resource (Tổng)</div><div class="vector-cells">';
+        html = html + '<div class="v-box"><span class="v-label">Resource (Tổng):</span><div class="v-items">';
         for (let j = 0; j < m; j++) {
-            html = html
-                + '<div class="v-cell">'
-                + '<label>' + state.resourceNames[j] + '</label>'
-                + '<input type="number" min="0" class="mat-input vec-resource" data-j="' + j + '" value="' + state.resource[j] + '"' + disabledAttr + '>'
-                + '</div>';
+            if (isEditMode === true && isLocked === false) {
+                html = html + '<span class="v-tag">' + state.resourceNames[j] + ' <input type="number" min="0" class="mat-input-sm vec-resource" data-j="' + j + '" value="' + state.resource[j] + '"></span>';
+            } else {
+                html = html + '<span class="v-tag">' + state.resourceNames[j] + ': <strong>' + state.resource[j] + '</strong></span>';
+            }
         }
         html = html + '</div></div>';
 
         // Available[m]
-        html = html + '<div class="vector-card"><div class="vector-title">Available (Đang rảnh)</div><div class="vector-cells">';
+        html = html + '<div class="v-box"><span class="v-label">Available (Rảnh):</span><div class="v-items">';
         for (let j = 0; j < m; j++) {
-            html = html
-                + '<div class="v-cell">'
-                + '<label>' + state.resourceNames[j] + '</label>'
-                + '<input type="number" min="0" class="mat-input vec-available" data-j="' + j + '" value="' + state.available[j] + '"' + disabledAttr + '>'
-                + '</div>';
+            if (isEditMode === true && isLocked === false) {
+                html = html + '<span class="v-tag">' + state.resourceNames[j] + ' <input type="number" min="0" class="mat-input-sm vec-available" data-j="' + j + '" value="' + state.available[j] + '"></span>';
+            } else {
+                html = html + '<span class="v-tag">' + state.resourceNames[j] + ': <strong>' + state.available[j] + '</strong></span>';
+            }
         }
         html = html + '</div></div>';
 
-        // Work[m] (chi doc)
-        html = html + '<div class="vector-card vector-work"><div class="vector-title">Work (Đang kiểm tra)</div><div class="vector-cells">';
+        // Work[m] (highlight do o thieu neu dang WAITING)
+        html = html + '<div class="v-box v-box-work"><span class="v-label">Work (Đang xét):</span><div class="v-items">';
         for (let j = 0; j < m; j++) {
-            html = html
-                + '<div class="v-cell">'
-                + '<label>' + state.resourceNames[j] + '</label>'
-                + '<div class="v-readonly">' + workVec[j] + '</div>'
-                + '</div>';
+            let isShort = false;
+            for (let s = 0; s < shortageCols.length; s++) {
+                if (shortageCols[s] === j) {
+                    isShort = true;
+                    break;
+                }
+            }
+            let shortCls = isShort ? " v-tag-shortage" : "";
+            html = html + '<span class="v-tag' + shortCls + '">' + state.resourceNames[j] + ': <strong>' + workVec[j] + '</strong></span>';
         }
         html = html + '</div></div>';
 
@@ -71,7 +105,7 @@ export function renderSimulationWorkspace(state, activeStepLog, isLocked) {
         vecContainer.innerHTML = html;
     }
 
-    // 3. Ve bang ma tran tong hop: Process | Allocation | Max | Need | Finish
+    // 3. Ve bang ma tran chinh (che do xem gon hoac che do sua input)
     let tableContainer = document.getElementById("matrices-container");
     if (tableContainer) {
         let resHeaderCols = "";
@@ -82,7 +116,7 @@ export function renderSimulationWorkspace(state, activeStepLog, isLocked) {
         let html = '<table class="matrix-table"><thead>'
             + '<tr>'
             + '<th rowspan="2">Tiến trình</th>'
-            + '<th colspan="' + m + '" class="th-group th-alloc">Allocation (Đang giữ)</th>'
+            + '<th colspan="' + m + '" class="th-group th-alloc">Allocation (Giữ)</th>'
             + '<th colspan="' + m + '" class="th-group th-max">Max (Tối đa)</th>'
             + '<th colspan="' + m + '" class="th-group th-need">Need (Còn thiếu)</th>'
             + '<th rowspan="2">Finish</th>'
@@ -90,10 +124,13 @@ export function renderSimulationWorkspace(state, activeStepLog, isLocked) {
             + '<tr>' + resHeaderCols + resHeaderCols + resHeaderCols + '</tr>'
             + '</thead><tbody>';
 
+        let shortageCols = (activeStepLog && activeStepLog.shortageCols) ? activeStepLog.shortageCols : [];
+
         for (let i = 0; i < n; i++) {
             let rowClass = "";
             let finishText = "False";
             let finishBadgeClass = "badge-wait";
+            let isCurrentRow = false;
 
             if (activeStepLog) {
                 let isFinished = activeStepLog.finishState[i];
@@ -102,6 +139,7 @@ export function renderSimulationWorkspace(state, activeStepLog, isLocked) {
                     finishBadgeClass = "badge-safe";
                 }
                 if (activeStepLog.processId === i) {
+                    isCurrentRow = true;
                     rowClass = activeStepLog.status === "SELECTED" ? "row-selected" : "row-waiting";
                 } else if (isFinished === true) {
                     rowClass = "row-done";
@@ -111,22 +149,39 @@ export function renderSimulationWorkspace(state, activeStepLog, isLocked) {
             html = html + '<tr class="' + rowClass + '">';
             html = html + '<td class="td-pid"><strong>' + state.processNames[i] + '</strong></td>';
 
-            // Allocation cells
+            // Allocation
             for (let j = 0; j < m; j++) {
-                html = html + '<td><input type="number" min="0" class="mat-input mat-alloc" data-i="' + i + '" data-j="' + j + '" value="' + state.allocation[i][j] + '"' + disabledAttr + '></td>';
+                if (isEditMode === true && isLocked === false) {
+                    html = html + '<td><input type="number" min="0" class="mat-input-sm mat-alloc" data-i="' + i + '" data-j="' + j + '" value="' + state.allocation[i][j] + '"></td>';
+                } else {
+                    html = html + '<td>' + state.allocation[i][j] + '</td>';
+                }
             }
 
-            // Max cells
+            // Max
             for (let j = 0; j < m; j++) {
-                html = html + '<td><input type="number" min="0" class="mat-input mat-max" data-i="' + i + '" data-j="' + j + '" value="' + state.max[i][j] + '"' + disabledAttr + '></td>';
+                if (isEditMode === true && isLocked === false) {
+                    html = html + '<td><input type="number" min="0" class="mat-input-sm mat-max" data-i="' + i + '" data-j="' + j + '" value="' + state.max[i][j] + '"></td>';
+                } else {
+                    html = html + '<td>' + state.max[i][j] + '</td>';
+                }
             }
 
-            // Need cells (readonly)
+            // Need (to do dung o thieu tai nguyen khi dang xet dong nay)
             for (let j = 0; j < m; j++) {
-                html = html + '<td class="td-need">' + state.need[i][j] + '</td>';
+                let isShortCell = false;
+                if (isCurrentRow === true) {
+                    for (let s = 0; s < shortageCols.length; s++) {
+                        if (shortageCols[s] === j) {
+                            isShortCell = true;
+                            break;
+                        }
+                    }
+                }
+                let cellCls = isShortCell ? "td-need cell-shortage" : "td-need";
+                html = html + '<td class="' + cellCls + '">' + state.need[i][j] + '</td>';
             }
 
-            // Finish cell
             html = html + '<td><span class="badge ' + finishBadgeClass + '">' + finishText + '</span></td>';
             html = html + '</tr>';
         }
@@ -135,7 +190,6 @@ export function renderSimulationWorkspace(state, activeStepLog, isLocked) {
         tableContainer.innerHTML = html;
     }
 
-    // 4. Cap nhat khu vuc nhap Request (chon Process va cac o vector Request)
     renderRequestInputs(state, isLocked);
 }
 
@@ -159,7 +213,6 @@ export function renderRequestInputs(state, isLocked) {
     }
 
     if (vecInputs) {
-        // Giu lai gia tri hien co neu cung so cot m
         let existingInputs = vecInputs.querySelectorAll(".req-input");
         let preserved = [];
         if (existingInputs.length === state.m) {
@@ -174,7 +227,7 @@ export function renderRequestInputs(state, isLocked) {
             html = html
                 + '<div class="req-cell">'
                 + '<label>' + state.resourceNames[j] + '</label>'
-                + '<input type="number" min="0" class="mat-input req-input" data-j="' + j + '" value="' + val + '"' + disabledAttr + '>'
+                + '<input type="number" min="0" class="mat-input-sm req-input" data-j="' + j + '" value="' + val + '"' + disabledAttr + '>'
                 + '</div>';
         }
         vecInputs.innerHTML = html;
@@ -199,11 +252,11 @@ export function renderQuickRequests(quickRequests) {
     if (!container) return;
 
     if (!quickRequests || quickRequests.length === 0) {
-        container.innerHTML = '<span class="muted-text">Sử dụng nút sinh tự động hoặc nhập tay vector yêu cầu.</span>';
+        container.innerHTML = '<span class="muted-text">Dùng nút sinh tự động hoặc nhập trực tiếp vector Request.</span>';
         return;
     }
 
-    let html = '<span class="quick-label">Gợi ý thử nhanh:</span>';
+    let html = '<span class="quick-label">Gợi ý nhanh:</span>';
     for (let i = 0; i < quickRequests.length; i++) {
         html = html + '<button type="button" class="btn btn-chip quick-req-btn" data-index="' + i + '">' + quickRequests[i].label + '</button>';
     }
@@ -263,75 +316,80 @@ export function renderStepCounter(currentIndex, totalSteps) {
     let el = document.getElementById("step-counter");
     if (!el) return;
     if (totalSteps === 0) {
-        el.textContent = "Bước: 0 / 0";
+        el.textContent = "0 / 0";
     } else {
         let displayIdx = currentIndex < 0 ? 0 : (currentIndex + 1);
-        el.textContent = "Bước: " + displayIdx + " / " + totalSteps;
+        el.textContent = displayIdx + " / " + totalSteps;
     }
 }
 
-export function renderBenchmarkTab(scenario, results) {
-    let setupEl = document.getElementById("benchmark-setup-table");
-    if (setupEl) {
-        let st = scenario.baseState;
-        let html = '<p class="muted-text">' + scenario.description + '</p>';
-        html = html + '<table class="simple-table"><thead><tr><th>Tiến trình</th><th>Allocation</th><th>Max</th><th>Need</th></tr></thead><tbody>';
-        for (let i = 0; i < st.n; i++) {
-            html = html + '<tr><td><strong>P' + i + '</strong></td>'
-                + '<td>' + formatVector(st.allocation[i], st.m) + '</td>'
-                + '<td>' + formatVector(st.max[i], st.m) + '</td>'
-                + '<td>' + formatVector(st.need[i], st.m) + '</td></tr>';
+export function renderBenchmarkResults(contentionRows, scalabilityRows, selectedMetric) {
+    let tableEl = document.getElementById("benchmark-contention-table");
+    if (tableEl && contentionRows) {
+        let html = '<table class="simple-table"><thead><tr>'
+            + '<th>Mức tải</th>'
+            + '<th>Chiến lược xử lý Deadlock</th>'
+            + '<th>Duyệt ngay (%)</th>'
+            + '<th>Tỷ lệ Deadlock (%)</th>'
+            + '<th>Hiệu suất Tài nguyên (%)</th>'
+            + '<th>TB Tiến trình bị Hủy</th>'
+            + '<th>TB Phép so sánh / Req</th>'
+            + '</tr></thead><tbody>';
+
+        for (let i = 0; i < contentionRows.length; i++) {
+            let r = contentionRows[i];
+            let dlCls = r.deadlockRate > 0 ? ' class="cell-danger"' : ' class="cell-safe"';
+            let killCls = r.avgKillsPerTrial > 0 ? ' class="cell-warn"' : '';
+            let rowBg = r.strategyId === "banker" ? ' style="background:#f0fdf4;"' : '';
+
+            html = html + '<tr' + rowBg + '>'
+                + '<td>' + r.levelLabel + '</td>'
+                + '<td><strong>' + r.strategyName + '</strong></td>'
+                + '<td>' + r.acceptanceRate + '%</td>'
+                + '<td' + dlCls + '>' + r.deadlockRate + '%</td>'
+                + '<td><strong>' + r.utilizationRate + '%</strong></td>'
+                + '<td' + killCls + '>' + r.avgKillsPerTrial + '</td>'
+                + '<td><code>' + r.avgOpsPerRequest + '</code></td>'
+                + '</tr>';
         }
         html = html + '</tbody></table>';
-        setupEl.innerHTML = html;
+        tableEl.innerHTML = html;
     }
 
-    let resultEl = document.getElementById("benchmark-results-area");
-    if (!resultEl || !results) return;
+    let scaleEl = document.getElementById("benchmark-scalability-table");
+    if (scaleEl && scalabilityRows) {
+        let html = '<table class="simple-table"><thead><tr>'
+            + '<th>Quy mô n</th>'
+            + '<th>Banker Ops/Req</th>'
+            + '<th>Detection Ops/Req</th>'
+            + '<th>Naive/Prev Ops/Req</th>'
+            + '<th>Banker (µs)</th>'
+            + '<th>Detection (µs)</th>'
+            + '<th>Naive/Prev (µs)</th>'
+            + '</tr></thead><tbody>';
 
-    let html = '<table class="simple-table benchmark-table"><thead><tr>'
-        + '<th>Chiến lược xử lý Deadlock</th>'
-        + '<th>Duyệt ngay</th>'
-        + '<th>Hoãn / Rollback</th>'
-        + '<th>Tiến trình Deadlock</th>'
-        + '<th>Tiến trình bị Hủy</th>'
-        + '<th>Độ phức tạp</th>'
-        + '<th>Hiệu suất tài nguyên</th>'
-        + '</tr></thead><tbody>';
-
-    for (let i = 0; i < results.length; i++) {
-        let r = results[i];
-        let dlCls = r.deadlockedProcesses > 0 ? ' class="cell-danger"' : ' class="cell-safe"';
-        let killCls = r.killedProcesses > 0 ? ' class="cell-warn"' : '';
-        html = html + '<tr>'
-            + '<td><strong>' + r.strategyName + '</strong></td>'
-            + '<td>' + r.grantedImmediate + ' / 2</td>'
-            + '<td>' + r.delayedOrRollback + '</td>'
-            + '<td' + dlCls + '>' + r.deadlockedProcesses + ' / 4</td>'
-            + '<td' + killCls + '>' + r.killedProcesses + '</td>'
-            + '<td><code>' + r.complexity + '</code></td>'
-            + '<td>' + r.utilization + '</td>'
-            + '</tr>';
-    }
-    html = html + '</tbody></table>';
-
-    // Bieu do thanh ngang truc quan hoa dien bien tung chien luoc
-    html = html + '<div class="benchmark-logs-grid">';
-    for (let i = 0; i < results.length; i++) {
-        let r = results[i];
-        let cardCls = "bench-card";
-        if (r.strategyId === "banker") cardCls = "bench-card bench-banker";
-        if (r.deadlockedProcesses > 0) cardCls = "bench-card bench-deadlock";
-
-        html = html + '<div class="' + cardCls + '"><h4>' + r.strategyName + '</h4><ul>';
-        for (let k = 0; k < r.logs.length; k++) {
-            html = html + '<li>' + r.logs[k] + '</li>';
+        for (let i = 0; i < scalabilityRows.length; i++) {
+            let s = scalabilityRows[i];
+            html = html + '<tr>'
+                + '<td><strong>n = ' + s.n + '</strong> (m=' + s.m + ')</td>'
+                + '<td><code>' + s.bankerOps + '</code></td>'
+                + '<td><code>' + s.detectionOps + '</code></td>'
+                + '<td><code>' + s.directOps + '</code></td>'
+                + '<td>' + s.bankerMicros + ' µs</td>'
+                + '<td>' + s.detectionMicros + ' µs</td>'
+                + '<td>' + s.directMicros + ' µs</td>'
+                + '</tr>';
         }
-        html = html + '</ul></div>';
+        html = html + '</tbody></table>';
+        scaleEl.innerHTML = html;
     }
-    html = html + '</div>';
 
-    resultEl.innerHTML = html;
+    let unit = "%";
+    if (selectedMetric === "avgOpsPerRequest") unit = "";
+    if (selectedMetric === "avgKillsPerTrial") unit = "";
+
+    drawContentionChart("chart-contention", contentionRows, selectedMetric || "utilizationRate", unit);
+    drawScalabilityChart("chart-scalability", scalabilityRows);
 }
 
 export function renderTestSuiteTable(testCases, testOutcomes) {

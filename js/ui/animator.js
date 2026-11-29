@@ -41,9 +41,9 @@ function updateFinalBannerIfDone() {
     } else if (appState.lastSafetyResult) {
         let s = appState.lastSafetyResult;
         if (s.isSafe === true) {
-            renderStatusBanner("safe", "HỆ THỐNG Ở TRẠNG THÁI AN TOÀN (SAFE STATE)", "Toàn bộ " + appState.currentSystemState.n + " tiến trình đều có thể hoàn thành mà không xảy ra Deadlock.", s.safeSequence);
+            renderStatusBanner("safe", "HỆ THỐNG Ở TRẠNG THÁI AN TOÀN (SAFE STATE)", "Toàn bộ " + appState.currentSystemState.n + " tiến trình đều có thể hoàn thành.", s.safeSequence);
         } else {
-            renderStatusBanner("danger", "HỆ THỐNG Ở TRẠNG THÁI KHÔNG AN TOÀN (UNSAFE STATE)", "Không tồn tại chuỗi an toàn cho toàn bộ tiến trình. Tiềm ẩn nguy cơ Deadlock.", []);
+            renderStatusBanner("danger", "HỆ THỐNG Ở TRẠNG THÁI KHÔNG AN TOÀN (UNSAFE STATE)", "Không tồn tại chuỗi an toàn cho toàn bộ tiến trình.", []);
         }
     }
 }
@@ -55,7 +55,7 @@ export function renderCurrentAnimationFrame() {
         activeLog = appState.currentStepLogs[appState.currentStepIndex];
     }
 
-    renderSimulationWorkspace(appState.currentSystemState, activeLog, appState.isAnimating);
+    renderSimulationWorkspace(appState.currentSystemState, activeLog, appState.isAnimating, appState.isEditMode);
     renderStepCounter(appState.currentStepIndex, total);
     renderStepLogsUpTo(appState.currentStepLogs, appState.currentStepIndex, buildLogHeaderHtml());
     updatePlayPauseButtonUI();
@@ -66,11 +66,11 @@ export function updatePlayPauseButtonUI() {
     let playBtn = document.getElementById("btn-play-pause");
     if (!playBtn) return;
     if (appState.isAnimating === true) {
-        playBtn.textContent = "Tạm dừng (Pause)";
+        playBtn.textContent = "Pause";
         playBtn.classList.add("btn-warning");
         playBtn.classList.remove("btn-primary");
     } else {
-        playBtn.textContent = "Tự động chạy (Play)";
+        playBtn.textContent = "Play";
         playBtn.classList.add("btn-primary");
         playBtn.classList.remove("btn-warning");
     }
@@ -146,7 +146,7 @@ export function setAnimationSpeed(newSpeedMs) {
 export function resetSimulation() {
     pauseAnimation();
     resetToInitialSnapshot();
-    renderSimulationWorkspace(appState.currentSystemState, null, false);
+    renderSimulationWorkspace(appState.currentSystemState, null, false, appState.isEditMode);
     renderStatusBanner(null, "", "", []);
     renderNoBankerComparison(null);
     renderStepCounter(-1, 0);
