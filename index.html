@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mô phỏng Thuật toán Banker của Dijkstra — Hệ điều hành</title>
+    <link rel="stylesheet" href="css/base.css">
+    <link rel="stylesheet" href="css/components.css">
+    <link rel="stylesheet" href="css/simulation.css">
+</head>
+<body>
+    <header class="site-header">
+        <div class="header-inner">
+            <div class="brand-row">
+                <h1>Banker's Algorithm Simulator</h1>
+                <span class="brand-subtitle">Đồ án môn Hệ điều hành — Tránh Deadlock, Sinh yêu cầu &amp; Xác định Safe Sequence</span>
+            </div>
+            <nav class="nav-tabs" aria-label="Điều hướng chính">
+                <button type="button" class="nav-tab-btn active" data-tab="tab-theory">1. Lý thuyết trực quan</button>
+                <button type="button" class="nav-tab-btn" data-tab="tab-simulation">2. Khu vực mô phỏng</button>
+                <button type="button" class="nav-tab-btn" data-tab="tab-compare">3. Phân tích &amp; So sánh</button>
+                <button type="button" class="nav-tab-btn" data-tab="tab-testing">4. Kiểm thử (Testing)</button>
+                <button type="button" class="nav-tab-btn" data-tab="tab-project">5. Thông tin dự án</button>
+            </nav>
+        </div>
+    </header>
+
+    <main class="main-container">
+        <!-- =========================================================
+             TAB 1: LY THUYET TRUC QUAN (CUON DOC LIEN MACH)
+             ========================================================= -->
+        <section id="tab-theory" class="tab-pane active">
+            <div class="theory-toc">
+                <a href="#sec-deadlock">1.1 Khái niệm Deadlock</a>
+                <a href="#sec-structures">1.2 Cấu trúc dữ liệu</a>
+                <a href="#sec-safe-state">1.3 Safe / Unsafe State</a>
+                <a href="#sec-flowcharts">1.4 Lưu đồ thuật toán</a>
+                <a href="#sec-example">1.5 Ví dụ từng bước</a>
+            </div>
+
+            <article id="sec-deadlock" class="card">
+                <h2>1.1. Deadlock và 4 điều kiện Coffman</h2>
+                <p><strong>Deadlock (Bế tắc)</strong> xảy ra khi một tập các tiến trình bị chặn vĩnh viễn vì mỗi tiến trình đang nắm giữ ít nhất một tài nguyên và chờ tài nguyên khác đang do tiến trình khác trong tập đó giữ. Deadlock chỉ xuất hiện khi thỏa mãn đồng thời 4 điều kiện:</p>
+                <div class="two-col" style="margin-top: 12px;">
+                    <div class="vector-card">
+                        <strong>1. Loại trừ tương hỗ (Mutual Exclusion)</strong>
+                        <p class="muted-text">Tài nguyên không chia sẻ được, tại một thời điểm chỉ một tiến trình sử dụng.</p>
+                    </div>
+                    <div class="vector-card">
+                        <strong>2. Giữ và chờ (Hold and Wait)</strong>
+                        <p class="muted-text">Tiến trình đang giữ ít nhất một tài nguyên nhưng vẫn tiếp tục xin thêm tài nguyên khác.</p>
+                    </div>
+                    <div class="vector-card">
+                        <strong>3. Không trưng dụng (No Preemption)</strong>
+                        <p class="muted-text">Hệ điều hành không thể tước ép tài nguyên; chỉ tiến trình đang giữ mới tự nguyện giải phóng.</p>
+                    </div>
+                    <div class="vector-card">
+                        <strong>4. Chờ đợi vòng tròn (Circular Wait)</strong>
+                        <p class="muted-text">Tồn tại chu trình P0 chờ P1, P1 chờ P2, ..., Pn chờ P0 tạo thành vòng khóa kín.</p>
+                    </div>
+                </div>
+            </article>
+
+            <article id="sec-structures" class="card">
+                <h2>1.2. Ý tưởng Ngân hàng và Cấu trúc Dữ liệu nền tảng</h2>
+                <p>Thuật toán Banker do Edsger Dijkstra đề xuất áp dụng cho bài toán <strong>Tránh Deadlock (Deadlock Avoidance)</strong> khi mỗi loại tài nguyên có nhiều thể hiện. Mỗi tiến trình phải khai báo trước lượng tài nguyên tối đa có thể cần. Hệ thống gồm <code>n</code> tiến trình và <code>m</code> loại tài nguyên được mô tả bởi:</p>
+                <table class="simple-table">
+                    <thead>
+                        <tr>
+                            <th>Cấu trúc</th>
+                            <th>Kích thước</th>
+                            <th>Ý nghĩa</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr><td><code>Resource[m]</code></td><td>Vector độ dài m</td><td>Tổng số lượng vật lý của từng loại tài nguyên trong toàn hệ thống.</td></tr>
+                        <tr><td><code>Available[m]</code></td><td>Vector độ dài m</td><td>Số lượng tài nguyên hiện đang rảnh rỗi, sẵn sàng cấp phát.</td></tr>
+                        <tr><td><code>Max[n][m]</code></td><td>Ma trận n x m</td><td>Nhu cầu tối đa mỗi tiến trình khai báo khi khởi tạo.</td></tr>
+                        <tr><td><code>Allocation[n][m]</code></td><td>Ma trận n x m</td><td>Số lượng tài nguyên đã cấp và đang do từng tiến trình nắm giữ.</td></tr>
+                        <tr><td><code>Need[n][m]</code></td><td>Ma trận n x m</td><td>Lượng còn thiếu để hoàn thành: <code>Need[i][j] = Max[i][j] - Allocation[i][j]</code>.</td></tr>
+                    </tbody>
+                </table>
+            </article>
+
+            <article id="sec-safe-state" class="card">
+                <h2>1.3. Trạng thái An toàn (Safe State) và Chuỗi an toàn (Safe Sequence)</h2>
+                <p>Một trạng thái là <strong>An toàn (Safe)</strong> nếu tồn tại một thứ tự thực thi <code>&lt;P_a, P_b, ..., P_k&gt;</code> gồm tất cả các tiến trình sao cho nhu cầu còn lại của mỗi tiến trình đều được đáp ứng bởi tài nguyên rảnh hiện có cộng với tài nguyên được giải phóng từ các tiến trình đứng trước nó.</p>
+                <p style="margin-top: 8px;"><strong>Lưu ý quan trọng:</strong> Mọi trạng thái <em>Safe</em> chắc chắn không xảy ra Deadlock. Ngược lại, trạng thái <em>Unsafe</em> không đồng nghĩa hệ thống đã kẹt cứng ngay lập tức, nhưng tiềm ẩn nguy cơ Deadlock nếu các tiến trình đồng loạt đòi tối đa. Thuật toán Banker đảm bảo hệ thống không bao giờ bước sang vùng Unsafe.</p>
+            </article>
+
+            <article id="sec-flowcharts" class="card">
+                <h2>1.4. Lưu đồ hoạt động của hai thuật toán thành phần</h2>
+                <div class="two-col">
+                    <div>
+                        <h3>Safety Algorithm (Kiểm tra an toàn)</h3>
+                        <pre class="flowchart-pre">[BẮT ĐẦU]
+   │
+   ▼
+Khởi tạo: Work = Available, Finish[i] = false
+   │
+   ▼
+┌─► Tìm Pi thỏa: Finish[i] == false
+│   VÀ Need[i] &lt;= Work
+│      │
+│  ┌───┴──────────────────────┐
+│ [Tìm thấy Pi]         [Không tìm thấy nữa]
+│  │                          │
+│  ▼                          ▼
+│ Work = Work + Alloc[i]   Tất cả Finish[i] == true?
+│ Finish[i] = true            ├── Đúng ─► SAFE (Safe Sequence)
+│ Thêm Pi vào SafeSequence    └── Sai  ─► UNSAFE
+└──┘</pre>
+                    </div>
+                    <div>
+                        <h3>Resource-Request Algorithm (Xử lý yêu cầu)</h3>
+                        <pre class="flowchart-pre">[Pi gửi Request_i]
+        │
+        ▼
+Request_i &lt;= Need_i ? ──(Sai)──► Báo LỖI vi phạm
+        │ (Đúng)
+        ▼
+Request_i &lt;= Available? ─(Sai)─► Bắt Pi CHỜ (Wait)
+        │ (Đúng)
+        ▼
+Giả lập cấp phát (Pretend Allocation):
+Available -= Request_i
+Alloc_i   += Request_i
+Need_i    -= Request_i
+        │
+        ▼
+Chạy Safety Algorithm trên trạng thái giả lập
+   ├── Safe   ─► CHẤP THUẬN cấp phát chính thức
+   └── Unsafe ─► TỪ CHỐI &amp; ROLLBACK nguyên trạng</pre>
+                    </div>
+                </div>
+            </article>
+
+            <article id="sec-example" class="card">
+                <h2>1.5. Ví dụ minh họa biến đổi từng bước (Silberschatz 5x3)</h2>
+                <p>Xét 5 tiến trình (P0–P4), 3 tài nguyên A, B, C với <code>Available = (3, 3, 2)</code>. Nhấn chuyển sang <strong>Tab 2: Khu vực mô phỏng</strong> để trực tiếp chạy hoạt ảnh cho đúng ví dụ này.</p>
+                <div class="table-scroll">
+                    <table class="simple-table">
+                        <thead>
+                            <tr><th>Lượt</th><th>Tiến trình</th><th>Work trước</th><th>Kiểm tra Need &lt;= Work</th><th>Cập nhật Work</th><th>Mảng Finish</th></tr>
+                        </thead>
+                        <tbody>
+                            <tr><td>Vòng 1</td><td>P0</td><td>(3, 3, 2)</td><td>(7, 4, 3) &lt;= (3, 3, 2) — Sai</td><td>Giữ nguyên</td><td>[F, F, F, F, F]</td></tr>
+                            <tr><td>Vòng 1</td><td>P1</td><td>(3, 3, 2)</td><td>(1, 2, 2) &lt;= (3, 3, 2) — <strong>Đúng</strong></td><td>(3,3,2)+(2,0,0) = <strong>(5,3,2)</strong></td><td>[F, <strong>T</strong>, F, F, F]</td></tr>
+                            <tr><td>Vòng 1</td><td>P2</td><td>(5, 3, 2)</td><td>(6, 0, 0) &lt;= (5, 3, 2) — Sai</td><td>Giữ nguyên</td><td>[F, T, F, F, F]</td></tr>
+                            <tr><td>Vòng 1</td><td>P3</td><td>(5, 3, 2)</td><td>(0, 1, 1) &lt;= (5, 3, 2) — <strong>Đúng</strong></td><td>(5,3,2)+(2,1,1) = <strong>(7,4,3)</strong></td><td>[F, T, F, <strong>T</strong>, F]</td></tr>
+                            <tr><td>Vòng 1</td><td>P4</td><td>(7, 4, 3)</td><td>(4, 3, 1) &lt;= (7, 4, 3) — <strong>Đúng</strong></td><td>(7,4,3)+(0,0,2) = <strong>(7,4,5)</strong></td><td>[F, T, F, T, <strong>T</strong>]</td></tr>
+                            <tr><td>Vòng 2</td><td>P0</td><td>(7, 4, 5)</td><td>(7, 4, 3) &lt;= (7, 4, 5) — <strong>Đúng</strong></td><td>(7,4,5)+(0,1,0) = <strong>(7,5,5)</strong></td><td>[<strong>T</strong>, T, F, T, T]</td></tr>
+                            <tr><td>Vòng 2</td><td>P2</td><td>(7, 5, 5)</td><td>(6, 0, 0) &lt;= (7, 5, 5) — <strong>Đúng</strong></td><td>(7,5,5)+(3,0,2) = <strong>(10,5,7)</strong></td><td>[T, T, <strong>T</strong>, T, T]</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </article>
+        </section>
+
+        <!-- =========================================================
+             TAB 2: KHU VUC MO PHONG TUONG TAC
+             ========================================================= -->
+        <section id="tab-simulation" class="tab-pane">
+            <div class="card">
+                <h2>Cấu hình Trạng thái Hệ thống</h2>
+                <div class="sim-toolbar">
+                    <div class="toolbar-group" style="flex: 1; min-width: 260px;">
+                        <label for="scenario-select">Chọn kịch bản chuẩn:</label>
+                        <select id="scenario-select"></select>
+                    </div>
+                    <div class="toolbar-group">
+                        <label>Tùy chỉnh kích thước (n x m):</label>
+                        <div class="size-row">
+                            <input type="number" id="input-n" min="2" max="10" value="5" title="Số tiến trình">
+                            <span>x</span>
+                            <input type="number" id="input-m" min="2" max="6" value="3" title="Số tài nguyên">
+                            <button type="button" id="btn-apply-size" class="btn btn-outline">Tạo bảng</button>
+                        </div>
+                    </div>
+                    <div class="toolbar-group">
+                        <label>Thao tác nhanh:</label>
+                        <div>
+                            <button type="button" id="btn-check-safety" class="btn btn-safe">Kiểm tra an toàn (Safety)</button>
+                            <button type="button" id="btn-reset-sim" class="btn btn-outline">Reset về T0</button>
+                        </div>
+                    </div>
+                </div>
+                <p id="scenario-description" class="muted-text" style="margin-bottom: 12px;"></p>
+                <div id="validation-error-box" class="error-box hidden"></div>
+
+                <div id="vectors-panel"></div>
+                <div id="matrices-container" class="table-scroll"></div>
+            </div>
+
+            <div class="sim-split">
+                <!-- Cot trai: Sinh va gui yeu cau tai nguyen -->
+                <div class="card">
+                    <h2>Sinh &amp; Gửi Yêu cầu Tài nguyên (Resource-Request)</h2>
+                    <div class="request-form-row">
+                        <div class="toolbar-group">
+                            <label for="req-process-select">Tiến trình yêu cầu:</label>
+                            <select id="req-process-select"></select>
+                        </div>
+                        <div class="toolbar-group">
+                            <label>Vector Request:</label>
+                            <div id="req-vector-inputs" class="req-vec-wrap"></div>
+                        </div>
+                    </div>
+
+                    <div class="gen-buttons-row">
+                        <button type="button" id="btn-send-request" class="btn btn-primary">Gửi yêu cầu (Banker)</button>
+                        <button type="button" id="btn-compare-nobanker" class="btn btn-danger">So sánh nếu KHÔNG có Banker</button>
+                    </div>
+
+                    <div class="gen-buttons-row" style="margin-top: 12px;">
+                        <button type="button" id="btn-gen-valid" class="btn btn-sm btn-outline">Sinh hợp lệ (Valid)</button>
+                        <button type="button" id="btn-gen-unsafe" class="btn btn-sm btn-outline">Sinh gây Unsafe (Stress)</button>
+                        <button type="button" id="btn-gen-invalid" class="btn btn-sm btn-outline">Sinh vi phạm (Invalid)</button>
+                    </div>
+
+                    <p id="generated-req-note" class="muted-text hidden" style="margin-top: 8px;"></p>
+                    <div id="quick-requests-bar" class="quick-bar"></div>
+                    <div id="no-banker-result" class="comparison-alert hidden"></div>
+                </div>
+
+                <!-- Cot phai: Dieu khien tung buoc & Nhat ky -->
+                <div class="card">
+                    <h2>Theo dõi từng bước &amp; Nhật ký (Logger)</h2>
+                    <div id="sim-result-banner" class="result-banner hidden"></div>
+
+                    <div class="animator-bar">
+                        <button type="button" id="btn-play-pause" class="btn btn-sm btn-primary">Tự động chạy (Play)</button>
+                        <button type="button" id="btn-step-prev" class="btn btn-sm btn-outline">&larr; Prev</button>
+                        <button type="button" id="btn-step-next" class="btn btn-sm btn-outline">Next &rarr;</button>
+                        <div class="speed-control">
+                            <label for="speed-slider">Tốc độ:</label>
+                            <input type="range" id="speed-slider" min="250" max="2000" step="50" value="900">
+                            <span id="speed-label">900 ms</span>
+                        </div>
+                        <span id="step-counter" class="step-counter">Bước: 0 / 0</span>
+                    </div>
+
+                    <div id="sim-log-list" class="log-list"></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- =========================================================
+             TAB 3: PHAN TICH UU/NHUOC DIEM & SO SANH DA THUAT TOAN
+             ========================================================= -->
+        <section id="tab-compare" class="tab-pane">
+            <div class="card">
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+                    <h2 style="border:none; margin:0; padding:0;">Kịch bản Đối chiếu 4 Chiến lược Xử lý Deadlock</h2>
+                    <button type="button" id="btn-run-benchmark" class="btn btn-primary">Chạy lại đối chiếu</button>
+                </div>
+                <div id="benchmark-setup-table" class="table-scroll" style="margin-top: 10px;"></div>
+                <div id="benchmark-results-area" class="table-scroll" style="margin-top: 16px;"></div>
+            </div>
+
+            <div class="card">
+                <h2>Kết luận Ưu điểm và Nhược điểm của Banker's Algorithm</h2>
+                <div class="two-col">
+                    <div class="vector-card" style="background:#f0fdf4; border-color:#86efac;">
+                        <h3 style="margin-top:0; color:#15803d;">Ưu điểm nổi bật</h3>
+                        <ul style="margin-left: 18px;">
+                            <li><strong>An toàn tuyệt đối (0 Deadlock):</strong> Chặn đứng các yêu cầu đẩy hệ thống vào vùng Unsafe trước khi xảy ra bế tắc.</li>
+                            <li><strong>Không hủy tiến trình:</strong> Khác với Detection &amp; Recovery phải Kill nạn nhân gây mất tiến độ, Banker chỉ bắt tiến trình tạm chờ.</li>
+                            <li><strong>Linh hoạt hơn Prevention:</strong> Cho phép tiến trình xin từng phần theo nhu cầu thay vì bắt gom đủ toàn bộ Max từ đầu.</li>
+                        </ul>
+                    </div>
+                    <div class="vector-card" style="background:#fef2f2; border-color:#fca5a5;">
+                        <h3 style="margin-top:0; color:#b91c1c;">Nhược điểm &amp; Lý do ít dùng trong OS thực tế</h3>
+                        <ul style="margin-left: 18px;">
+                            <li><strong>Phải khai báo trước Max:</strong> Phần lớn ứng dụng thực tế không thể dự đoán chính xác lượng tài nguyên tối đa cần dùng.</li>
+                            <li><strong>Quá bảo thủ (Conservative):</strong> Từ chối cả những yêu cầu thực tế sẽ không gây deadlock vì luôn giả định kịch bản xấu nhất.</li>
+                            <li><strong>Chi phí tính toán cao &amp; tài nguyên tĩnh:</strong> Phải chạy kiểm tra độ phức tạp <code>O(m * n^2)</code> mỗi lần cấp phát và không xử lý tốt tài nguyên thay đổi động.</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- =========================================================
+             TAB 4: KIEM THU TU DONG (TESTING - TC01 DEN TC10)
+             ========================================================= -->
+        <section id="tab-testing" class="tab-pane">
+            <div class="card">
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
+                    <div>
+                        <h2 style="border:none; margin:0; padding:0;">Bộ Kiểm thử Chuẩn (Master Test Suite: TC01 – TC10)</h2>
+                        <p class="muted-text">Đối chiếu tự động thuật toán lõi với đáp án tính tay từ giáo trình Silberschatz, bài tập CS401 và các trường hợp biên.</p>
+                    </div>
+                    <div style="display:flex; align-items:center; gap:10px;">
+                        <span id="test-summary-badge" class="badge badge-wait">Chưa chạy</span>
+                        <button type="button" id="btn-run-all-tests" class="btn btn-safe">Chạy toàn bộ 10 Test Cases</button>
+                    </div>
+                </div>
+
+                <div class="table-scroll">
+                    <table class="simple-table">
+                        <thead>
+                            <tr>
+                                <th>Mã</th>
+                                <th>Nhóm</th>
+                                <th>Mô tả kịch bản kiểm thử</th>
+                                <th>Kỳ vọng (Tính tay)</th>
+                                <th>Kết quả thực tế</th>
+                                <th>Trạng thái</th>
+                                <th>Thao tác</th>
+                            </tr>
+                        </thead>
+                        <tbody id="test-suite-body"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- =========================================================
+             TAB 5: THONG TIN DU AN & LO TRINH 12 TUAN
+             ========================================================= -->
+        <section id="tab-project" class="tab-pane">
+            <div class="card">
+                <h2>Phân công Nhóm thực hiện (4 Thành viên)</h2>
+                <div id="team-cards-grid" class="team-grid"></div>
+            </div>
+
+            <div class="card">
+                <h2>Lộ trình thực hiện 12 tuần</h2>
+                <div class="table-scroll">
+                    <table class="simple-table">
+                        <thead>
+                            <tr>
+                                <th>Giai đoạn</th>
+                                <th>Thời gian</th>
+                                <th>Nội dung chính</th>
+                                <th>Phụ trách</th>
+                                <th>Sản phẩm bàn giao</th>
+                            </tr>
+                        </thead>
+                        <tbody id="roadmap-table-body"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <script type="module" src="js/main.js"></script>
+</body>
+</html>
