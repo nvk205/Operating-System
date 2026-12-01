@@ -252,10 +252,34 @@ export function simulateWithoutBanker(processId, requestVector, currentState) {
 
     if (deadlockCount > 0) {
         let finalAvailStr = formatVector(simAvailable, m);
+        let graphAlloc = copyMatrix(simAllocation, n, m);
+        let graphNeed = copyMatrix(simNeed, n, m);
+        let deadlockWaitingQueue = [];
+
+        for (let i = 0; i < n; i++) {
+            if (finish[i] === true) {
+                for (let j = 0; j < m; j++) {
+                    graphAlloc[i][j] = 0;
+                    graphNeed[i][j] = 0;
+                }
+            }
+        }
+
         for (let d = 0; d < deadlockCount; d++) {
             let pIdx = deadlockedProcesses[d];
             timelineLogs[logCount] = "DEADLOCK tại P" + pIdx + ": Đang giữ " + formatVector(simAllocation[pIdx], m) + ", cần thêm " + formatVector(simNeed[pIdx], m) + " nhưng kho chỉ còn " + finalAvailStr + " -> Treo vĩnh viễn!";
             logCount = logCount + 1;
+
+            let waitVec = new Array(m);
+            for (let j = 0; j < m; j++) {
+                waitVec[j] = (simNeed[pIdx][j] > simAvailable[j]) ? simNeed[pIdx][j] : 0;
+            }
+            deadlockWaitingQueue[d] = {
+                processId: pIdx,
+                requestVector: waitVec,
+                waitedTicks: 0,
+                reason: "Deadlock khi cấp phát không có Banker"
+            };
         }
 
         return {
@@ -263,6 +287,19 @@ export function simulateWithoutBanker(processId, requestVector, currentState) {
             isDeadlockOccurred: true,
             executedProcesses: executedProcesses,
             deadlockedProcesses: deadlockedProcesses,
+            deadlockWaitingQueue: deadlockWaitingQueue,
+            simulatedState: {
+                n: n,
+                m: m,
+                domainMeta: currentState.domainMeta,
+                processNames: currentState.processNames,
+                resourceNames: currentState.resourceNames,
+                resource: copyVector(currentState.resource, m),
+                available: copyVector(simAvailable, m),
+                max: copyMatrix(currentState.max, n, m),
+                allocation: graphAlloc,
+                need: graphNeed
+            },
             remainingAvailable: simAvailable,
             timelineLogs: timelineLogs,
             summary: "Nếu không có Banker: Hệ thống bị KẸT CỨNG (Deadlock) với " + deadlockCount + "/" + n + " tiến trình treo vĩnh viễn!"

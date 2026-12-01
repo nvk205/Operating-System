@@ -62,3 +62,47 @@ export function renderStepLogsUpTo(stepLogs, currentStepIndex, headerHtml) {
     container.innerHTML = html;
     container.scrollTop = container.scrollHeight;
 }
+
+export function clearLiveLogPanel(domainMeta) {
+    let container = document.getElementById("sim-log-list");
+    if (!container) return;
+    let domainLabel = (domainMeta && domainMeta.domainLabel) ? domainMeta.domainLabel : "Hệ điều hành";
+    container.innerHTML = '<div class="log-empty">Chế độ <strong>Live Scheduler</strong> (' + domainLabel + '). Nhấn <strong>Next Tick</strong> hoặc <strong>Auto Tick (Play)</strong> để bắt đầu mô phỏng theo nhịp.</div>';
+}
+
+export function renderLiveTickLogs(tickLogs, domainMeta) {
+    let container = document.getElementById("sim-log-list");
+    if (!container) return;
+
+    if (!tickLogs || tickLogs.length === 0) {
+        clearLiveLogPanel(domainMeta);
+        return;
+    }
+
+    let html = "";
+    for (let i = 0; i < tickLogs.length; i++) {
+        let log = tickLogs[i];
+        let isLatest = (i === tickLogs.length - 1);
+        let cls = "log-item log-success";
+        if (log.statusType === "warning") cls = "log-item log-waiting";
+        if (log.statusType === "danger") cls = "log-item log-danger";
+        if (isLatest) cls = cls + " log-current";
+
+        let modeTag = log.useBanker ? "[Banker]" : "[Naive]";
+        let outcomeLabel = log.outcome;
+        if (log.outcome === "COMPLETED") outcomeLabel = "HOÀN THÀNH";
+        else if (log.outcome === "GRANTED") outcomeLabel = "CHẤP THUẬN";
+        else if (log.outcome === "WAIT") outcomeLabel = "TẠM CHỜ";
+        else if (log.outcome === "ROLLBACK") outcomeLabel = "ROLLBACK";
+        else if (log.outcome === "DEADLOCKED") outcomeLabel = "DEADLOCK";
+
+        html = html
+            + '<div class="' + cls + '">'
+            + '<div class="log-meta"><strong>Tick #' + log.tick + '</strong> ' + modeTag + ' — ' + log.processName + ' [' + outcomeLabel + ']</div>'
+            + '<div class="log-reason">' + log.explanation + '</div>'
+            + '</div>';
+    }
+
+    container.innerHTML = html;
+    container.scrollTop = container.scrollHeight;
+}

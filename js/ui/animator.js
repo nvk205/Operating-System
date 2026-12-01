@@ -15,11 +15,13 @@ import { renderStepLogsUpTo, clearLogPanel } from './logger.js';
 function buildLogHeaderHtml() {
     if (appState.lastRequestResult) {
         let r = appState.lastRequestResult;
+        let meta = appState.currentSystemState ? appState.currentSystemState.domainMeta : null;
+        let verb = (meta && meta.processActionVerb === "giải ngân") ? "Giải ngân" : "Cấp phát";
         if (r.status === "GRANTED_SAFE") {
-            return '<div class="log-item log-success"><strong>[Cấp phát giả định thành công]</strong> ' + r.explanation + '</div>';
+            return '<div class="log-item log-success"><strong>[' + verb + ' giả định thành công]</strong> ' + r.explanation + '</div>';
         }
         if (r.status === "DENIED_UNSAFE_ROLLBACK") {
-            return '<div class="log-item log-danger"><strong>[Cấp phát giả định gây Unsafe -> Đã Rollback]</strong> ' + r.explanation + '</div>';
+            return '<div class="log-item log-danger"><strong>[' + verb + ' giả định gây Unsafe -> Đã Rollback]</strong> ' + r.explanation + '</div>';
         }
     }
     return "";
@@ -64,15 +66,20 @@ export function renderCurrentAnimationFrame() {
 
 export function updatePlayPauseButtonUI() {
     let playBtn = document.getElementById("btn-play-pause");
-    if (!playBtn) return;
-    if (appState.isAnimating === true) {
-        playBtn.textContent = "Pause";
-        playBtn.classList.add("btn-warning");
-        playBtn.classList.remove("btn-primary");
-    } else {
-        playBtn.textContent = "Play";
-        playBtn.classList.add("btn-primary");
-        playBtn.classList.remove("btn-warning");
+    let dockPlayBtn = document.getElementById("btn-dock-play-pause");
+    let targets = [playBtn, dockPlayBtn];
+    for (let i = 0; i < targets.length; i++) {
+        let btn = targets[i];
+        if (!btn) continue;
+        if (appState.isAnimating === true) {
+            btn.textContent = "Pause";
+            btn.classList.add("btn-warning");
+            btn.classList.remove("btn-primary");
+        } else {
+            btn.textContent = "Play";
+            btn.classList.add("btn-primary");
+            btn.classList.remove("btn-warning");
+        }
     }
 }
 

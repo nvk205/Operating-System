@@ -8,6 +8,11 @@ import { cloneSystemState } from './utils/helpers.js';
 
 export const appState = {
     activeTab: "tab-simulation",
+    simMode: "step", // "step" | "live"
+    simViewMode: "matrix", // "matrix" | "rag" | "split"
+    showClaimEdges: false,
+    isFloatingControls: true,
+    isFloatingCollapsed: false,
     currentSystemState: null,
     initialSnapshot: null,
     quickRequests: [],
@@ -20,6 +25,13 @@ export const appState = {
     lastSafetyResult: null,
     lastRequestResult: null,
     lastNoBankerResult: null,
+    // Live Tick Scheduler state
+    schedulerState: null,
+    lastLiveAvailBefore: null,
+    liveUseBanker: true,
+    isLiveRunning: false,
+    liveTimerId: null,
+    // Tab 3
     lastContentionRows: [],
     lastScalabilityRows: []
 };

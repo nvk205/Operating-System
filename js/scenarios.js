@@ -5,14 +5,15 @@
 
 import { calculateNeedMatrix } from './core/algorithm.js';
 import { runContentionBenchmark } from './core/benchmark_engine.js';
-import { cloneSystemState } from './utils/helpers.js';
+import { cloneSystemState, copyDomainMeta } from './utils/helpers.js';
 
-function makeState(id, title, description, n, m, processNames, resourceNames, resource, available, max, allocation) {
+function makeState(id, title, description, n, m, processNames, resourceNames, resource, available, max, allocation, domainMeta) {
     let need = calculateNeedMatrix(max, allocation, n, m);
     return {
         scenarioId: id,
         title: title,
         description: description,
+        domainMeta: copyDomainMeta(domainMeta),
         n: n,
         m: m,
         processNames: processNames,
@@ -27,6 +28,13 @@ function makeState(id, title, description, n, m, processNames, resourceNames, re
 
 export const SIMULATOR_SCENARIOS = [
     {
+        domainMeta: {
+            domainLabel: "Hệ điều hành (OS Kernel)",
+            resourceUnit: "đơn vị tài nguyên",
+            processActionVerb: "cấp phát",
+            poolLabel: "kho tài nguyên",
+            entityLabel: "Tiến trình"
+        },
         state: makeState(
             "silberschatz_classic",
             "Kịch bản 1: Hệ điều hành chuẩn (Silberschatz 5x3 — Safe)",
@@ -49,7 +57,14 @@ export const SIMULATOR_SCENARIOS = [
                 [3, 0, 2],
                 [2, 1, 1],
                 [0, 0, 2]
-            ]
+            ],
+            {
+                domainLabel: "Hệ điều hành (OS Kernel)",
+                resourceUnit: "đơn vị tài nguyên",
+                processActionVerb: "cấp phát",
+                poolLabel: "kho tài nguyên",
+                entityLabel: "Tiến trình"
+            }
         ),
         quickRequests: [
             { label: "P1 xin (1, 0, 2) [Safe]", processId: 1, request: [1, 0, 2] },
@@ -58,6 +73,13 @@ export const SIMULATOR_SCENARIOS = [
         ]
     },
     {
+        domainMeta: {
+            domainLabel: "Phân bổ Phần cứng (Hardware I/O)",
+            resourceUnit: "kênh thiết bị",
+            processActionVerb: "cấp phát",
+            poolLabel: "kho tài nguyên phần cứng",
+            entityLabel: "Tiến trình"
+        },
         state: makeState(
             "os_hardware_5x4",
             "Kịch bản 2: Phân bổ Phần cứng 4 Tài nguyên (CS401 Ex1 — Safe)",
@@ -80,7 +102,14 @@ export const SIMULATOR_SCENARIOS = [
                 [1, 3, 6, 5],
                 [0, 6, 3, 2],
                 [0, 0, 1, 4]
-            ]
+            ],
+            {
+                domainLabel: "Phân bổ Phần cứng (Hardware I/O)",
+                resourceUnit: "kênh thiết bị",
+                processActionVerb: "cấp phát",
+                poolLabel: "kho tài nguyên phần cứng",
+                entityLabel: "Tiến trình"
+            }
         ),
         quickRequests: [
             { label: "P1 xin (0, 2, 1, 0) [Safe]", processId: 1, request: [0, 2, 1, 0] },
@@ -88,6 +117,13 @@ export const SIMULATOR_SCENARIOS = [
         ]
     },
     {
+        domainMeta: {
+            domainLabel: "Hệ điều hành (Unsafe Demo)",
+            resourceUnit: "đơn vị tài nguyên",
+            processActionVerb: "cấp phát",
+            poolLabel: "kho tài nguyên",
+            entityLabel: "Tiến trình"
+        },
         state: makeState(
             "unsafe_init_4x3",
             "Kịch bản 3: Trạng thái Không an toàn ngay từ T0 (CS401 Ex2 — Unsafe)",
@@ -108,9 +144,59 @@ export const SIMULATOR_SCENARIOS = [
                 [2, 1, 2],
                 [3, 0, 0],
                 [1, 0, 1]
-            ]
+            ],
+            {
+                domainLabel: "Hệ điều hành (Unsafe Demo)",
+                resourceUnit: "đơn vị tài nguyên",
+                processActionVerb: "cấp phát",
+                poolLabel: "kho tài nguyên",
+                entityLabel: "Tiến trình"
+            }
         ),
         quickRequests: []
+    },
+    {
+        domainMeta: {
+            domainLabel: "Nghiệp vụ Tín dụng Ngân hàng",
+            resourceUnit: "tỷ/triệu đơn vị quỹ",
+            processActionVerb: "giải ngân",
+            poolLabel: "két dự trữ",
+            entityLabel: "Dự án"
+        },
+        state: makeState(
+            "banking_credit_4x3",
+            "Kịch bản 4: Nghiệp vụ Tín dụng Ngân hàng (4 Dự án x 3 Loại Quỹ — Safe)",
+            "4 dự án vay vốn (DA0–DA3) chia sẻ 3 quỹ tín dụng: Tiền mặt VND (12), Hạn mức USD (8), Bảo lãnh (6). Két dự trữ hiện có (4, 3, 2).",
+            4, 3,
+            ["DA0 (BĐS)", "DA1 (Năng lượng)", "DA2 (Xuất khẩu)", "DA3 (Hạ tầng)"],
+            ["Tiền mặt VND", "Hạn mức USD", "Bảo lãnh"],
+            [12, 8, 6],
+            [4, 3, 2],
+            [
+                [6, 4, 3],
+                [7, 3, 2],
+                [5, 4, 5],
+                [8, 5, 3]
+            ],
+            [
+                [2, 1, 1],
+                [3, 2, 0],
+                [1, 1, 2],
+                [2, 1, 1]
+            ],
+            {
+                domainLabel: "Nghiệp vụ Tín dụng Ngân hàng",
+                resourceUnit: "tỷ/triệu đơn vị quỹ",
+                processActionVerb: "giải ngân",
+                poolLabel: "két dự trữ",
+                entityLabel: "Dự án"
+            }
+        ),
+        quickRequests: [
+            { label: "DA0 xin giải ngân (2, 1, 1) [Safe]", processId: 0, request: [2, 1, 1] },
+            { label: "DA2 xin giải ngân (1, 1, 3) [Wait thiếu Bảo lãnh]", processId: 2, request: [1, 1, 3] },
+            { label: "DA3 xin giải ngân (4, 2, 0) [Rollback Unsafe]", processId: 3, request: [4, 2, 0] }
+        ]
     }
 ];
 
@@ -119,13 +205,15 @@ export function getScenarioById(id) {
         if (SIMULATOR_SCENARIOS[i].state.scenarioId === id) {
             return {
                 state: cloneSystemState(SIMULATOR_SCENARIOS[i].state),
-                quickRequests: SIMULATOR_SCENARIOS[i].quickRequests
+                quickRequests: SIMULATOR_SCENARIOS[i].quickRequests,
+                domainMeta: copyDomainMeta(SIMULATOR_SCENARIOS[i].domainMeta)
             };
         }
     }
     return {
         state: cloneSystemState(SIMULATOR_SCENARIOS[0].state),
-        quickRequests: SIMULATOR_SCENARIOS[0].quickRequests
+        quickRequests: SIMULATOR_SCENARIOS[0].quickRequests,
+        domainMeta: copyDomainMeta(SIMULATOR_SCENARIOS[0].domainMeta)
     };
 }
 

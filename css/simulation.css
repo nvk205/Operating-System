@@ -513,3 +513,722 @@
 .td-actions {
     white-space: nowrap;
 }
+
+/* ==========================================================================
+ * CHE DO LIVE TICK SCHEDULER, WAITING QUEUE & DOMAIN VIEW
+ * ========================================================================== */
+
+.sim-mode-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding-bottom: 10px;
+    margin-bottom: 10px;
+    border-bottom: 1px solid var(--border);
+}
+
+.mode-switch-group {
+    display: inline-flex;
+    background: #f1f5f9;
+    padding: 3px;
+    border-radius: 7px;
+    border: 1px solid var(--border);
+    gap: 4px;
+}
+
+.sim-mode-btn {
+    border: none;
+    background: transparent;
+    color: var(--text-muted);
+    font-size: 0.82rem;
+    font-weight: 600;
+    padding: 5px 11px;
+    border-radius: 5px;
+    cursor: pointer;
+    transition: background-color 0.15s, color 0.15s;
+}
+
+.sim-mode-btn:hover {
+    color: var(--text-main);
+}
+
+.sim-mode-btn.active {
+    background: var(--primary);
+    color: #ffffff;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.15);
+}
+
+.domain-badge-pill {
+    font-size: 0.78rem;
+    font-weight: 700;
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: #e0f2fe;
+    color: #0369a1;
+    border: 1px solid #bae6fd;
+}
+
+.toolbar-action-group {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+}
+
+.banker-toggle-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 6px;
+    border: 1px solid #86efac;
+    background: #f0fdf4;
+    color: #15803d;
+    font-size: 0.82rem;
+    font-weight: 700;
+    cursor: pointer;
+    user-select: none;
+}
+
+.banker-toggle-pill.naive-on {
+    border-color: #fca5a5;
+    background: #fef2f2;
+    color: #b91c1c;
+}
+
+.banker-toggle-pill input {
+    cursor: pointer;
+}
+
+.active-live-bar {
+    background: #1e293b;
+}
+
+.pill-done {
+    background: rgba(34, 197, 94, 0.25);
+    color: #86efac;
+}
+
+.pill-wait {
+    background: rgba(245, 158, 11, 0.25);
+    color: #fde047;
+}
+
+.row-deadlocked {
+    background-color: #fee2e2 !important;
+}
+
+/* Khoi Goc nhin Ung dung thuc te (Domain View) */
+.domain-view-box {
+    margin-top: 10px;
+    padding: 10px 12px;
+    background: var(--bg-subtle);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+}
+
+.domain-view-header {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 8px;
+}
+
+.domain-view-header h3 {
+    margin: 0;
+    font-size: 0.9rem;
+    color: var(--text-main);
+}
+
+.domain-view-sub {
+    font-size: 0.77rem;
+    color: var(--text-muted);
+}
+
+.domain-view-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+}
+
+@media (max-width: 760px) {
+    .domain-view-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+.domain-col-box {
+    background: #ffffff;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 8px 10px;
+}
+
+.domain-col-title {
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: #334155;
+    margin-bottom: 6px;
+}
+
+.domain-progress-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.progress-row {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.progress-row-top {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.77rem;
+    color: var(--text-main);
+}
+
+.progress-track {
+    width: 100%;
+    height: 8px;
+    background: #e2e8f0;
+    border-radius: 999px;
+    overflow: hidden;
+}
+
+.progress-fill {
+    height: 100%;
+    border-radius: 999px;
+    background: var(--primary);
+    transition: width 0.25s ease;
+}
+
+.progress-fill.fill-res-high {
+    background: #d97706;
+}
+
+.progress-fill.fill-res-full {
+    background: #dc2626;
+}
+
+.progress-fill.fill-proc-done {
+    background: var(--safe);
+}
+
+/* Khoi Hang doi cho (Waiting Queue) & Tien trinh hoan thanh */
+.queue-header-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 8px;
+    margin-bottom: 8px;
+}
+
+.completed-strip {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 5px;
+    margin-bottom: 8px;
+    font-size: 0.8rem;
+}
+
+.completed-pill {
+    background: var(--safe-bg);
+    color: var(--safe);
+    border: 1px solid #86efac;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-weight: 700;
+    font-size: 0.76rem;
+}
+
+.waiting-queue-list {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    max-height: 210px;
+    overflow-y: auto;
+    padding-right: 2px;
+}
+
+.queue-empty {
+    font-size: 0.83rem;
+    color: var(--text-muted);
+    background: var(--bg-subtle);
+    border: 1px dashed var(--border);
+    border-radius: 6px;
+    padding: 9px 10px;
+}
+
+.queue-card {
+    background: #fffbeb;
+    border: 1px solid #fcd34d;
+    border-left: 4px solid #d97706;
+    border-radius: 6px;
+    padding: 7px 9px;
+    font-size: 0.8rem;
+}
+
+.queue-card.queue-card-deadlock {
+    background: #fef2f2;
+    border-color: #fca5a5;
+    border-left-color: #dc2626;
+}
+
+.queue-card-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 3px;
+}
+
+.queue-wait-badge {
+    background: #fef3c7;
+    color: #92400e;
+    border: 1px solid #f59e0b;
+    padding: 1px 7px;
+    border-radius: 999px;
+    font-size: 0.74rem;
+    font-weight: 700;
+}
+
+.queue-card-meta {
+    font-family: Consolas, "Courier New", monospace;
+    font-size: 0.77rem;
+    color: #334155;
+    margin-bottom: 2px;
+}
+
+.queue-card-reason {
+    font-size: 0.77rem;
+    color: #78350f;
+}
+
+/* ==========================================================================
+ * DO THI CAP PHAT TAI NGUYEN (RAG SVG) & THANH CHUYEN CHE DO XEM
+ * ========================================================================== */
+
+.rag-view-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 6px;
+}
+
+.rag-view-label {
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: var(--text-muted);
+}
+
+.view-switch-group {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    background: #f1f5f9;
+    padding: 3px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+}
+
+.sim-view-btn {
+    border: none;
+    background: transparent;
+    color: var(--text-muted);
+    font-size: 0.78rem;
+    font-weight: 600;
+    padding: 4px 10px;
+    border-radius: 4px;
+    cursor: pointer;
+    transition: background-color 0.15s, color 0.15s;
+}
+
+.sim-view-btn:hover {
+    color: var(--text-main);
+}
+
+.sim-view-btn.active {
+    background: #0f172a;
+    color: #ffffff;
+}
+
+.sim-visual-stage {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.rag-card {
+    border: 1px solid var(--border);
+    border-radius: 0 0 6px 6px;
+    background: #ffffff;
+    overflow: hidden;
+}
+
+.sim-visual-stage.mode-split .rag-card {
+    border-radius: 6px;
+}
+
+.rag-header-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 7px 10px;
+    background: #f8fafc;
+    border-bottom: 1px solid var(--border);
+    font-size: 0.82rem;
+}
+
+.rag-title-group {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.rag-status-note {
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: #b91c1c;
+}
+
+.rag-claim-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--text-main);
+    cursor: pointer;
+    user-select: none;
+}
+
+.rag-legend {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+    padding: 5px 10px;
+    background: #ffffff;
+    border-bottom: 1px dashed var(--border);
+    font-size: 0.74rem;
+    color: var(--text-muted);
+}
+
+.legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+}
+
+.leg-line {
+    display: inline-block;
+    width: 18px;
+    height: 0;
+    border-top: 2.5px solid #2563eb;
+}
+
+.leg-assign {
+    border-top-color: #2563eb;
+}
+
+.leg-request {
+    border-top-color: #ea580c;
+}
+
+.leg-claim {
+    border-top: 2px dashed #94a3b8;
+}
+
+.leg-deadlock {
+    border-top: 3px solid #dc2626;
+}
+
+.leg-dot {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+}
+
+.leg-avail {
+    background: #dcfce7;
+    border: 1.4px solid #16a34a;
+}
+
+.leg-used {
+    background: #2563eb;
+    border: 1.4px solid #1d4ed8;
+}
+
+.rag-svg-host {
+    width: 100%;
+    background: #ffffff;
+    padding: 4px 6px;
+}
+
+.rag-svg-canvas {
+    display: block;
+    width: 100%;
+    height: auto;
+    max-height: 360px;
+}
+
+.sim-visual-stage.mode-split .rag-svg-canvas {
+    max-height: 290px;
+}
+
+/* ==========================================================================
+ * BANG DIEU KHIEN NOI (FLOATING CONTROL DOCK) & THEO DOI WORK / AVAILABLE
+ * ========================================================================== */
+
+.sim-mode-right {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.btn-dock-toggle {
+    background: #ffffff;
+    border: 1px solid var(--border);
+    color: var(--text-main);
+}
+
+.btn-dock-toggle.active {
+    background: #0f172a;
+    border-color: #0f172a;
+    color: #f8fafc;
+}
+
+.main-container.has-floating-dock {
+    padding-bottom: 145px;
+}
+
+.floating-dock {
+    position: fixed;
+    bottom: 14px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 250;
+    width: min(1120px, calc(100vw - 24px));
+    background: rgba(15, 23, 42, 0.94);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    color: #f8fafc;
+    border: 1px solid rgba(148, 163, 184, 0.35);
+    border-radius: 12px;
+    box-shadow: 0 12px 32px rgba(2, 6, 23, 0.45);
+    padding: 9px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.floating-dock.hidden {
+    display: none !important;
+}
+
+.floating-dock.collapsed .dock-row-vectors {
+    display: none;
+}
+
+.dock-row-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.dock-controls-group {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    flex: 1;
+    min-width: 260px;
+}
+
+.dock-btn-cluster {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 5px;
+}
+
+.dock-summary-text {
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: #e2e8f0;
+    flex: 1;
+    min-width: 190px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.dock-summary-text.focus-safe {
+    color: #86efac;
+}
+
+.dock-summary-text.focus-warn {
+    color: #fde047;
+}
+
+.dock-right-cluster {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.btn-dock-collapse {
+    background: rgba(255, 255, 255, 0.12);
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    color: #f8fafc;
+}
+
+.btn-dock-collapse:hover {
+    background: rgba(255, 255, 255, 0.22);
+}
+
+.dock-row-vectors {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding-top: 7px;
+    border-top: 1px solid rgba(148, 163, 184, 0.25);
+}
+
+.dock-vec-section {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 7px;
+}
+
+.dock-vec-label {
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: #93c5fd;
+    white-space: nowrap;
+}
+
+.dock-vector-strip {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+}
+
+.dock-vec-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    background: rgba(30, 41, 59, 0.9);
+    border: 1px solid rgba(148, 163, 184, 0.4);
+    border-radius: 6px;
+    padding: 3px 8px;
+    font-size: 0.8rem;
+    color: #f8fafc;
+}
+
+.dock-vec-chip strong {
+    color: #ffffff;
+}
+
+.dock-delta-plus {
+    color: #4ade80;
+    font-weight: 800;
+    font-size: 0.78rem;
+}
+
+.dock-delta-minus {
+    color: #fb923c;
+    font-weight: 800;
+    font-size: 0.78rem;
+}
+
+.dock-chip-shortage {
+    background: rgba(127, 29, 29, 0.72);
+    border: 1.5px solid #f87171;
+    color: #fecaca;
+}
+
+.dock-shortage-note {
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: #fca5a5;
+    margin-left: 2px;
+}
+
+@keyframes dockWorkPulse {
+    0% {
+        box-shadow: 0 0 0 0 rgba(74, 222, 128, 0.75);
+        background: rgba(21, 128, 61, 0.7);
+        border-color: #4ade80;
+    }
+    70% {
+        box-shadow: 0 0 0 6px rgba(74, 222, 128, 0);
+        background: rgba(22, 101, 52, 0.55);
+        border-color: #4ade80;
+    }
+    100% {
+        box-shadow: 0 0 0 0 rgba(74, 222, 128, 0);
+        background: rgba(30, 41, 59, 0.9);
+        border-color: #86efac;
+    }
+}
+
+.dock-chip-pulse {
+    border-color: #4ade80;
+    animation: dockWorkPulse 0.9s ease-out 1;
+}
+
+.dock-safe-seq {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+    font-size: 0.78rem;
+    color: #cbd5e1;
+}
+
+.dock-seq-pill {
+    background: #15803d;
+    color: #ffffff;
+    padding: 1px 7px;
+    border-radius: 999px;
+    font-weight: 700;
+    font-size: 0.75rem;
+}
+
+.dock-seq-arrow {
+    color: #86efac;
+    font-weight: 700;
+}
+
+@media (max-width: 760px) {
+    .dock-summary-text {
+        white-space: normal;
+    }
+    .main-container.has-floating-dock {
+        padding-bottom: 190px;
+    }
+}

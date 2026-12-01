@@ -25,7 +25,7 @@
         </div>
     </header>
 
-    <main class="main-container">
+    <main id="main-container" class="main-container has-floating-dock">
         <!-- =========================================================
              TAB 1: LY THUYET TRUC QUAN (CUON DOC LIEN MACH)
              ========================================================= -->
@@ -157,19 +157,41 @@ Chạy Safety Algorithm trên trạng thái giả lập
              ========================================================= -->
         <section id="tab-simulation" class="tab-pane active">
             <div class="sim-workspace-grid">
-                <!-- COT TRAI (64%): Cau hinh + Vector + Thanh dieu khien tren bang + Ma tran -->
+                <!-- COT TRAI (64%): Cong tac che do + Cau hinh + Vector + Thanh dieu khien + Ma tran + Domain View -->
                 <div class="card" style="margin-bottom: 0;">
+                    <div class="sim-mode-bar">
+                        <div class="mode-switch-group" role="tablist" aria-label="Chế độ mô phỏng">
+                            <button type="button" id="btn-mode-step" class="sim-mode-btn active" data-mode="step">1. Kiểm tra từng bước (Safety &amp; Request)</button>
+                            <button type="button" id="btn-mode-live" class="sim-mode-btn" data-mode="live">2. Mô phỏng Live Scheduler (Theo Tick)</button>
+                        </div>
+                        <div class="sim-mode-right">
+                            <button type="button" id="btn-toggle-floating-dock" class="btn btn-sm btn-dock-toggle active" aria-pressed="true" title="Bật/tắt bảng điều khiển nổi ghim ở đáy màn hình">📌 Bảng điều khiển nổi</button>
+                            <span id="domain-badge-pill" class="domain-badge-pill">Hệ điều hành (OS Kernel)</span>
+                        </div>
+                    </div>
+
                     <div class="sim-toolbar-compact">
                         <select id="scenario-select" title="Chọn kịch bản"></select>
-                        <div class="size-compact">
-                            <input type="number" id="input-n" min="2" max="10" value="5" title="Số tiến trình">
-                            <span>x</span>
-                            <input type="number" id="input-m" min="2" max="6" value="3" title="Số tài nguyên">
-                            <button type="button" id="btn-apply-size" class="btn btn-sm btn-outline">Tạo</button>
+                        <div id="step-mode-toolbar-actions" class="toolbar-action-group">
+                            <div class="size-compact">
+                                <input type="number" id="input-n" min="2" max="10" value="5" title="Số tiến trình">
+                                <span>x</span>
+                                <input type="number" id="input-m" min="2" max="6" value="3" title="Số tài nguyên">
+                                <button type="button" id="btn-apply-size" class="btn btn-sm btn-outline">Tạo</button>
+                            </div>
+                            <button type="button" id="btn-toggle-edit" class="btn btn-sm btn-outline">Sửa ma trận</button>
+                            <button type="button" id="btn-check-safety" class="btn btn-sm btn-safe">Kiểm tra an toàn</button>
+                            <button type="button" id="btn-reset-sim" class="btn btn-sm btn-outline">Reset</button>
                         </div>
-                        <button type="button" id="btn-toggle-edit" class="btn btn-sm btn-outline">Sửa ma trận</button>
-                        <button type="button" id="btn-check-safety" class="btn btn-sm btn-safe">Kiểm tra an toàn</button>
-                        <button type="button" id="btn-reset-sim" class="btn btn-sm btn-outline">Reset</button>
+                        <div id="live-mode-toolbar-actions" class="toolbar-action-group hidden">
+                            <label class="banker-toggle-pill" title="Bật để dùng Banker tránh Deadlock, tắt để chạy Naive dễ gây Deadlock">
+                                <input type="checkbox" id="chk-live-banker" checked>
+                                <span id="lbl-live-banker">Bật Banker</span>
+                            </label>
+                            <button type="button" id="btn-live-next-tick" class="btn btn-sm btn-primary">Next Tick &rarr;</button>
+                            <button type="button" id="btn-live-auto-tick" class="btn btn-sm btn-safe">Auto Tick (Play)</button>
+                            <button type="button" id="btn-live-reset" class="btn btn-sm btn-outline">Reset</button>
+                        </div>
                     </div>
 
                     <p id="scenario-description" class="muted-text" style="margin-bottom: 8px;"></p>
@@ -177,8 +199,18 @@ Chạy Safety Algorithm trên trạng thái giả lập
 
                     <div id="vectors-panel"></div>
 
-                    <!-- THANH DIEU KHIEN & GIAI THICH BUOC HIEN HANH NAM NGAY TREN BANG -->
-                    <div class="active-step-bar">
+                    <!-- THANH CHUYEN DOI CHE DO HIEN THI: MA TRAN / DO THI RAG / SONG SONG -->
+                    <div class="rag-view-bar">
+                        <span class="rag-view-label">Hiển thị:</span>
+                        <div class="view-switch-group" role="tablist" aria-label="Chế độ hiển thị dữ liệu">
+                            <button type="button" id="btn-view-matrix" class="sim-view-btn active" data-view="matrix">Bảng Ma trận</button>
+                            <button type="button" id="btn-view-rag" class="sim-view-btn" data-view="rag">Đồ thị RAG (SVG)</button>
+                            <button type="button" id="btn-view-split" class="sim-view-btn" data-view="split">Song song (Ma trận + RAG)</button>
+                        </div>
+                    </div>
+
+                    <!-- THANH DIEU KHIEN & GIAI THICH BUOC HIEN HANH NAM NGAY TREN BANG (CHE DO 1) -->
+                    <div id="step-active-bar" class="active-step-bar">
                         <div class="step-controls-left">
                             <button type="button" id="btn-step-prev" class="btn btn-sm btn-outline">&larr; Prev</button>
                             <button type="button" id="btn-play-pause" class="btn btn-sm btn-primary">Play</button>
@@ -192,13 +224,53 @@ Chạy Safety Algorithm trên trạng thái giả lập
                         <div id="active-step-focus" class="step-focus-text">Sẵn sàng mô phỏng.</div>
                     </div>
 
-                    <div id="matrices-container" class="table-scroll"></div>
+                    <!-- THANH TRANG THAI LIVE SCHEDULER NAM NGAY TREN BANG (CHE DO 2) -->
+                    <div id="live-active-bar" class="active-step-bar active-live-bar hidden">
+                        <div class="step-controls-left">
+                            <span id="live-tick-counter" class="step-counter-pill">Tick: 0</span>
+                            <span id="live-completed-pill" class="step-counter-pill pill-done">Xong: 0/0</span>
+                            <span id="live-waiting-pill" class="step-counter-pill pill-wait">Chờ: 0</span>
+                            <div class="speed-mini">
+                                <input type="range" id="live-speed-slider" min="200" max="2000" step="50" value="850" title="Tốc độ nhịp Tick">
+                                <span id="live-speed-label">850ms</span>
+                            </div>
+                        </div>
+                        <div id="live-tick-focus" class="step-focus-text">Sẵn sàng chạy Live Scheduler theo nhịp Tick.</div>
+                    </div>
+
+                    <div id="sim-visual-stage" class="sim-visual-stage mode-matrix">
+                        <div id="matrices-container" class="table-scroll"></div>
+
+                        <div id="rag-container-card" class="rag-card hidden">
+                            <div class="rag-header-bar">
+                                <div class="rag-title-group">
+                                    <strong>Đồ thị Cấp phát Tài nguyên (RAG — Silberschatz Ch. 8)</strong>
+                                    <span id="rag-status-note" class="rag-status-note"></span>
+                                </div>
+                                <label class="rag-claim-toggle" title="Hiện các cạnh khai báo tương lai (Need[i][j] > 0)">
+                                    <input type="checkbox" id="chk-show-claim-edges">
+                                    <span>Hiện cạnh Claim (Need)</span>
+                                </label>
+                            </div>
+                            <div class="rag-legend">
+                                <span class="legend-item"><i class="leg-line leg-assign"></i> Cấp phát (R &rarr; P)</span>
+                                <span class="legend-item"><i class="leg-line leg-request"></i> Yêu cầu / Chờ (P &rarr; R)</span>
+                                <span class="legend-item"><i class="leg-line leg-claim"></i> Khai báo Claim (Need)</span>
+                                <span class="legend-item"><i class="leg-line leg-deadlock"></i> Vòng lặp Deadlock</span>
+                                <span class="legend-item"><i class="leg-dot leg-avail"></i> Rảnh / <i class="leg-dot leg-used"></i> Đã cấp</span>
+                            </div>
+                            <div id="rag-svg-host" class="rag-svg-host"></div>
+                        </div>
+                    </div>
                     <div id="sim-result-banner" class="result-banner hidden"></div>
+
+                    <!-- KHOI GOC NHIN UNG DUNG THUC TE (DOMAIN VIEW) -->
+                    <div id="domain-view-panel" class="domain-view-box"></div>
                 </div>
 
-                <!-- COT PHAI (36%): Sinh/Gui Request + Nhat ky chi tiet -->
+                <!-- COT PHAI (36%): Sinh/Gui Request (Che do 1) | Hang doi cho (Che do 2) + Nhat ky chi tiet -->
                 <div>
-                    <div class="card">
+                    <div id="manual-request-card" class="card">
                         <h2>Sinh &amp; Gửi Yêu cầu (Request)</h2>
                         <div class="request-row-compact">
                             <div class="req-group">
@@ -227,8 +299,17 @@ Chạy Safety Algorithm trên trạng thái giả lập
                         <div id="no-banker-result" class="comparison-alert hidden"></div>
                     </div>
 
-                    <div class="card" style="margin-bottom: 0;">
-                        <h2>Nhật ký chi tiết từng bước</h2>
+                    <div id="waiting-queue-card" class="card hidden">
+                        <div class="queue-header-row">
+                            <h2 style="margin-bottom:0; border-bottom:none; padding-bottom:0;">Hàng đợi chờ &amp; Tiến trình hoàn thành</h2>
+                            <span id="queue-mode-badge" class="badge badge-safe">Banker ON</span>
+                        </div>
+                        <div id="completed-processes-list" class="completed-strip"></div>
+                        <div id="waiting-queue-list" class="waiting-queue-list"></div>
+                    </div>
+
+                    <div id="sim-log-card" class="card" style="margin-bottom: 0;">
+                        <h2 id="sim-log-title">Nhật ký chi tiết từng bước</h2>
                         <div id="sim-log-list" class="log-list"></div>
                     </div>
                 </div>
@@ -388,6 +469,50 @@ Chạy Safety Algorithm trên trạng thái giả lập
             </div>
         </section>
     </main>
+
+    <!-- BANG DIEU KHIEN NOI (FLOATING CONTROL DOCK) CHO TAB 2 -->
+    <aside id="floating-control-dock" class="floating-dock" aria-label="Bảng điều khiển mô phỏng nổi">
+        <div class="dock-row-controls">
+            <div id="dock-step-controls" class="dock-controls-group">
+                <div class="dock-btn-cluster">
+                    <button type="button" id="btn-dock-step-prev" class="btn btn-sm btn-outline">&larr; Prev</button>
+                    <button type="button" id="btn-dock-play-pause" class="btn btn-sm btn-primary">Play</button>
+                    <button type="button" id="btn-dock-step-next" class="btn btn-sm btn-outline">Next &rarr;</button>
+                    <button type="button" id="btn-dock-step-reset" class="btn btn-sm btn-outline">Reset</button>
+                    <span id="dock-step-counter" class="step-counter-pill">0 / 0</span>
+                </div>
+                <div id="dock-step-summary" class="dock-summary-text">Sẵn sàng mô phỏng.</div>
+            </div>
+
+            <div id="dock-live-controls" class="dock-controls-group hidden">
+                <div class="dock-btn-cluster">
+                    <button type="button" id="btn-dock-live-next" class="btn btn-sm btn-primary">Next Tick &rarr;</button>
+                    <button type="button" id="btn-dock-live-auto" class="btn btn-sm btn-safe">Auto Tick (Play)</button>
+                    <button type="button" id="btn-dock-live-reset" class="btn btn-sm btn-outline">Reset</button>
+                    <span id="dock-live-banker-badge" class="badge badge-safe">Bật Banker</span>
+                    <span id="dock-live-tick-pill" class="step-counter-pill">Tick: 0</span>
+                    <span id="dock-live-queue-pill" class="step-counter-pill pill-wait">Queue: 0</span>
+                </div>
+                <div id="dock-live-summary" class="dock-summary-text">Sẵn sàng chạy Live Scheduler theo nhịp Tick.</div>
+            </div>
+
+            <div class="dock-right-cluster">
+                <div class="speed-mini dock-speed-group">
+                    <input type="range" id="dock-speed-slider" min="200" max="2000" step="50" value="850" title="Tốc độ chạy">
+                    <span id="dock-speed-label">850ms</span>
+                </div>
+                <button type="button" id="btn-dock-collapse" class="btn btn-sm btn-dock-collapse">Thu gọn</button>
+            </div>
+        </div>
+
+        <div id="dock-row-vectors" class="dock-row-vectors">
+            <div class="dock-vec-section">
+                <span id="dock-vector-label" class="dock-vec-label">Work hiện tại:</span>
+                <div id="dock-vector-strip" class="dock-vector-strip"></div>
+            </div>
+            <div id="dock-safe-seq" class="dock-safe-seq"></div>
+        </div>
+    </aside>
 
     <script type="module" src="js/main.js"></script>
 </body>

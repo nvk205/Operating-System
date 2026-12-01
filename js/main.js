@@ -3,7 +3,7 @@
  * Entry point: khoi tao ung dung 5 Tab va gan cac su kien tuong tac.
  */
 
-import { appState, setSystemState, clearSimulationProgress } from './state.js';
+import { appState, setSystemState, clearSimulationProgress, resetToInitialSnapshot } from './state.js';
 import { APP_CONFIG } from './config.js';
 import {
     SIMULATOR_SCENARIOS,
@@ -13,9 +13,17 @@ import {
 import { validateSystemState } from './core/validator.js';
 import { calculateNeedMatrix, runSafetyAlgorithm, processResourceRequest } from './core/algorithm.js';
 import { generateRandomRequest, simulateWithoutBanker } from './core/generator.js';
+import { createInitialSchedulerState, stepSchedulerTick } from './core/scheduler.js';
 import { runContentionBenchmark, runScalabilityBenchmark } from './core/benchmark_engine.js';
 import {
     renderSimulationWorkspace,
+    renderWaitingQueuePanel,
+    renderLiveSchedulerControls,
+    renderSimulationModeUI,
+    renderSimulationViewModeUI,
+    renderRagForCurrentState,
+    renderFloatingControlDock,
+    renderFloatingDockVisibility,
     renderQuickRequests,
     renderStatusBanner,
     renderNoBankerComparison,
@@ -34,9 +42,10 @@ import {
     resetSimulation,
     renderCurrentAnimationFrame
 } from './ui/animator.js';
-import { clearLogPanel, renderLogHeader } from './ui/logger.js';
+import { clearLogPanel, renderLogHeader, renderLiveTickLogs } from './ui/logger.js';
 import {
     cloneSystemState,
+    copyVector,
     buildDefaultProcessNames,
     buildDefaultResourceNames,
     formatSequence,
@@ -46,12 +55,78 @@ import {
 let masterTestSuite = [];
 let testOutcomes = [];
 
+function stopLiveAutoTick() {
+    if (appState.liveTimerId !== null) {
+        clearInterval(appState.liveTimerId);
+        appState.liveTimerId = null;
+    }
+    appState.isLiveRunning = false;
+}
+
+function formatDomainExplanation(text, domainMeta) {
+    if (!text || !domainMeta || domainMeta.processActionVerb !== "giải ngân") {
+        return text;
+    }
+    return text
+        .replace(/Cấp phát/g, "Giải ngân")
+        .replace(/cấp phát/g, "giải ngân")
+        .replace(/kho rảnh/g, "két dự trữ")
+        .replace(/kho tài nguyên/g, "két dự trữ");
+}
+
+function getLatestTickSummary() {
+    if (!appState.schedulerState || !appState.schedulerState.tickLogs || appState.schedulerState.tickLogs.length === 0) {
+        return null;
+    }
+    return appState.schedulerState.tickLogs[appState.schedulerState.tickLogs.length - 1];
+}
+
+function renderLiveSchedulerFrame(lastTickSummary) {
+    let st = appState.currentSystemState;
+    let sched = appState.schedulerState;
+    let meta = st.domainMeta || {};
+    let entityLower = meta.entityLabel ? meta.entityLabel.toLowerCase() : "tiến trình";
+
+    renderSimulationWorkspace(st, null, appState.isLiveRunning, false, {
+        schedulerState: sched,
+        lastTickSummary: lastTickSummary
+    });
+    renderWaitingQueuePanel(st, sched, appState.liveUseBanker);
+    renderLiveSchedulerControls(st, sched, appState.liveUseBanker, appState.isLiveRunning, lastTickSummary);
+    renderLiveTickLogs(sched.tickLogs, meta);
+
+    if (sched.isDeadlocked === true) {
+        renderStatusBanner(
+            "danger",
+            "PHÁT HIỆN DEADLOCK SỐNG TẠI TICK #" + sched.tick + "!",
+            "Toàn bộ " + entityLower + " chưa hoàn thành đều đang kẹt trong hàng đợi chờ và không thể tự giải phóng.",
+            []
+        );
+    } else if (sched.allCompleted === true) {
+        renderStatusBanner(
+            "safe",
+            "HOÀN THÀNH TOÀN BỘ VÒNG ĐỜI (" + sched.tick + " TICK)!",
+            "Mọi " + entityLower + " đã nhận đủ nhu cầu và hoàn trả toàn bộ về " + (meta.poolLabel || "kho tài nguyên") + ".",
+            []
+        );
+    } else {
+        renderStatusBanner(null, "", "", []);
+    }
+}
+
 function switchTab(targetTabId) {
     if (appState.activeTab === "tab-simulation" && targetTabId !== "tab-simulation") {
         pauseAnimation();
+        if (appState.isLiveRunning === true) {
+            stopLiveAutoTick();
+            if (appState.simMode === "live" && appState.schedulerState) {
+                renderLiveSchedulerFrame(getLatestTickSummary());
+            }
+        }
     }
 
     appState.activeTab = targetTabId;
+    renderFloatingDockVisibility();
 
     let buttons = document.querySelectorAll(".nav-tab-btn");
     for (let i = 0; i < buttons.length; i++) {
@@ -147,19 +222,30 @@ function readRequestForm() {
 
 function loadScenario(scenarioId) {
     pauseAnimation();
+    stopLiveAutoTick();
     appState.isEditMode = false;
     let loaded = getScenarioById(scenarioId);
     setSystemState(loaded.state, loaded.quickRequests);
+    appState.lastLiveAvailBefore = null;
+    appState.schedulerState = createInitialSchedulerState(appState.currentSystemState);
 
     let errBox = document.getElementById("validation-error-box");
     if (errBox) errBox.classList.add("hidden");
 
-    renderSimulationWorkspace(appState.currentSystemState, null, false, false);
+    let genNote = document.getElementById("generated-req-note");
+    if (genNote) genNote.classList.add("hidden");
+
     renderQuickRequests(appState.quickRequests);
-    renderStatusBanner(null, "", "", []);
     renderNoBankerComparison(null);
-    renderStepCounter(-1, 0);
-    clearLogPanel();
+
+    if (appState.simMode === "live") {
+        renderLiveSchedulerFrame(null);
+    } else {
+        renderSimulationWorkspace(appState.currentSystemState, null, false, false);
+        renderStatusBanner(null, "", "", []);
+        renderStepCounter(-1, 0);
+        clearLogPanel();
+    }
 }
 
 function handleToggleEditMode() {
@@ -170,14 +256,22 @@ function handleToggleEditMode() {
         }
         appState.isEditMode = false;
         appState.initialSnapshot = cloneSystemState(appState.currentSystemState);
+        appState.schedulerState = createInitialSchedulerState(appState.currentSystemState);
     } else {
         appState.isEditMode = true;
+        clearSimulationProgress();
+        renderNoBankerComparison(null);
+        if (appState.simViewMode === "rag") {
+            appState.simViewMode = "split";
+            renderSimulationViewModeUI("split");
+        }
     }
     renderSimulationWorkspace(appState.currentSystemState, null, false, appState.isEditMode);
 }
 
 function handleResizeDimensions() {
     pauseAnimation();
+    stopLiveAutoTick();
     let newN = parseInt(document.getElementById("input-n").value, 10);
     let newM = parseInt(document.getElementById("input-m").value, 10);
 
@@ -212,6 +306,13 @@ function handleResizeDimensions() {
         scenarioId: "custom",
         title: "Cấu hình tùy chỉnh (" + newN + "x" + newM + ")",
         description: "Trạng thái tùy chỉnh. Đang bật chế độ sửa số liệu để bạn nhập giá trị.",
+        domainMeta: {
+            domainLabel: "Hệ điều hành (Tùy chỉnh)",
+            resourceUnit: "đơn vị tài nguyên",
+            processActionVerb: "cấp phát",
+            poolLabel: "kho tài nguyên",
+            entityLabel: "Tiến trình"
+        },
         n: newN,
         m: newM,
         processNames: buildDefaultProcessNames(newN),
@@ -224,7 +325,12 @@ function handleResizeDimensions() {
     };
 
     appState.isEditMode = true;
+    if (appState.simViewMode === "rag") {
+        appState.simViewMode = "split";
+        renderSimulationViewModeUI("split");
+    }
     setSystemState(customState, []);
+    appState.schedulerState = createInitialSchedulerState(appState.currentSystemState);
     renderSimulationWorkspace(appState.currentSystemState, null, false, true);
     renderQuickRequests([]);
     renderStatusBanner(null, "", "", []);
@@ -269,27 +375,125 @@ function handleSendRequest() {
     renderNoBankerComparison(null);
 
     let reqRes = processResourceRequest(req.processId, req.requestVector, st);
+    let displayExpl = formatDomainExplanation(reqRes.explanation, st.domainMeta);
+    reqRes.explanation = displayExpl;
+
     appState.lastRequestResult = reqRes;
     appState.currentStepLogs = reqRes.stepLogs || [];
     appState.currentStepIndex = appState.currentStepLogs.length > 0 ? 0 : -1;
 
+    let isBank = (st.domainMeta && st.domainMeta.processActionVerb === "giải ngân");
+    let grantedTitle = isBank ? "CHẤP THUẬN GIẢI NGÂN (SAFE STATE)" : "CHẤP THUẬN CẤP PHÁT (SAFE STATE)";
+
     if (reqRes.status === "GRANTED_SAFE") {
-        renderStatusBanner("safe", "CHẤP THUẬN CẤP PHÁT (SAFE STATE)", reqRes.explanation, reqRes.safeSequence);
+        renderStatusBanner("safe", grantedTitle, displayExpl, reqRes.safeSequence);
         renderCurrentAnimationFrame();
     } else if (reqRes.status === "DENIED_UNSAFE_ROLLBACK") {
-        renderStatusBanner("danger", "TỪ CHỐI & ĐÃ ROLLBACK (UNSAFE)", reqRes.explanation, []);
+        renderStatusBanner("danger", "TỪ CHỐI & ĐÃ ROLLBACK (UNSAFE)", displayExpl, []);
         renderCurrentAnimationFrame();
     } else if (reqRes.status === "WAIT_INSUFFICIENT_AVAILABLE") {
-        renderStatusBanner("warning", "TẠM HOÃN TIẾN TRÌNH (WAIT)", reqRes.explanation, []);
+        renderStatusBanner("warning", "TẠM HOÃN TIẾN TRÌNH (WAIT)", displayExpl, []);
         renderSimulationWorkspace(st, null, false, false);
         renderStepCounter(-1, 0);
-        renderLogHeader("warning", reqRes.explanation);
+        renderLogHeader("warning", displayExpl);
     } else {
-        renderStatusBanner("danger", "LỖI VI PHẠM YÊU CẦU", reqRes.explanation, []);
+        renderStatusBanner("danger", "LỖI VI PHẠM YÊU CẦU", displayExpl, []);
         renderSimulationWorkspace(st, null, false, false);
         renderStepCounter(-1, 0);
-        renderLogHeader("danger", reqRes.explanation);
+        renderLogHeader("danger", displayExpl);
     }
+}
+
+/* ==========================================================================
+ * CHE DO 2: LIVE TICK-BASED OS SCHEDULER
+ * ========================================================================== */
+
+function switchSimMode(targetMode) {
+    if (targetMode === appState.simMode) return;
+
+    pauseAnimation();
+    stopLiveAutoTick();
+
+    if (targetMode === "live" && appState.isEditMode === true) {
+        if (syncStateFromMatrixInputs() === false) {
+            return;
+        }
+        appState.isEditMode = false;
+        appState.initialSnapshot = cloneSystemState(appState.currentSystemState);
+    }
+
+    appState.simMode = targetMode;
+    appState.lastLiveAvailBefore = null;
+    renderSimulationModeUI(targetMode);
+
+    if (targetMode === "live") {
+        clearSimulationProgress();
+        renderNoBankerComparison(null);
+        appState.schedulerState = createInitialSchedulerState(appState.currentSystemState);
+        renderLiveSchedulerFrame(null);
+    } else {
+        clearSimulationProgress();
+        renderSimulationWorkspace(appState.currentSystemState, null, false, false);
+        renderStatusBanner(null, "", "", []);
+        renderNoBankerComparison(null);
+        renderStepCounter(-1, 0);
+        clearLogPanel();
+    }
+}
+
+function handleLiveNextTick(fromInterval) {
+    if (fromInterval !== true && appState.isLiveRunning === true) {
+        stopLiveAutoTick();
+    }
+    if (!appState.schedulerState) {
+        appState.schedulerState = createInitialSchedulerState(appState.currentSystemState);
+    }
+
+    appState.lastLiveAvailBefore = copyVector(appState.currentSystemState.available, appState.currentSystemState.m);
+
+    let summary = stepSchedulerTick(
+        appState.currentSystemState,
+        appState.schedulerState,
+        appState.liveUseBanker
+    );
+
+    if (summary.isDeadlocked === true || summary.allCompleted === true) {
+        stopLiveAutoTick();
+    }
+    renderLiveSchedulerFrame(summary);
+}
+
+function handleLiveToggleAutoTick() {
+    if (!appState.schedulerState) {
+        appState.schedulerState = createInitialSchedulerState(appState.currentSystemState);
+    }
+
+    if (appState.isLiveRunning === true) {
+        stopLiveAutoTick();
+        renderLiveSchedulerFrame(getLatestTickSummary());
+        return;
+    }
+
+    if (appState.schedulerState.isDeadlocked === true || appState.schedulerState.allCompleted === true) {
+        return;
+    }
+
+    appState.isLiveRunning = true;
+    handleLiveNextTick(true);
+
+    if (appState.isLiveRunning === true) {
+        appState.liveTimerId = setInterval(function () {
+            handleLiveNextTick(true);
+        }, appState.speedMs);
+    }
+}
+
+function handleLiveReset() {
+    stopLiveAutoTick();
+    resetToInitialSnapshot();
+    appState.lastLiveAvailBefore = null;
+    appState.schedulerState = createInitialSchedulerState(appState.currentSystemState);
+    renderLiveSchedulerFrame(null);
 }
 
 function handleGenerateRequest(mode) {
@@ -314,6 +518,33 @@ function handleCompareNoBanker() {
     let noBankerRes = simulateWithoutBanker(req.processId, req.requestVector, appState.currentSystemState);
     appState.lastNoBankerResult = noBankerRes;
     renderNoBankerComparison(noBankerRes);
+
+    if (noBankerRes.isDeadlockOccurred === true && appState.simViewMode === "matrix") {
+        appState.simViewMode = "split";
+        renderSimulationViewModeUI("split");
+    }
+    renderRagForCurrentState(appState.currentSystemState, null, null);
+}
+
+function switchSimViewMode(targetView) {
+    appState.simViewMode = targetView;
+    renderSimulationViewModeUI(targetView);
+    refreshActiveRag();
+}
+
+function refreshActiveRag() {
+    if (appState.simMode === "live" && appState.schedulerState) {
+        renderRagForCurrentState(appState.currentSystemState, null, {
+            schedulerState: appState.schedulerState,
+            lastTickSummary: getLatestTickSummary()
+        });
+    } else {
+        let activeLog = null;
+        if (appState.currentStepIndex >= 0 && appState.currentStepIndex < appState.currentStepLogs.length) {
+            activeLog = appState.currentStepLogs[appState.currentStepIndex];
+        }
+        renderRagForCurrentState(appState.currentSystemState, activeLog, null);
+    }
 }
 
 /* ==========================================================================
@@ -533,8 +764,8 @@ function initApp() {
         }
     });
     document.getElementById("vectors-panel").addEventListener("change", function () {
-        if (appState.isEditMode === true) {
-            syncStateFromMatrixInputs();
+        if (appState.isEditMode === true && syncStateFromMatrixInputs() === true) {
+            renderRagForCurrentState(appState.currentSystemState, null, null);
         }
     });
 
@@ -553,14 +784,90 @@ function initApp() {
     document.getElementById("btn-step-next").addEventListener("click", stepNext);
     document.getElementById("btn-reset-sim").addEventListener("click", resetSimulation);
 
+    // Che do 2: Live Scheduler controls
+    document.getElementById("btn-mode-step").addEventListener("click", function () { switchSimMode("step"); });
+    document.getElementById("btn-mode-live").addEventListener("click", function () { switchSimMode("live"); });
+
+    // Che do hien thi Ma tran / Do thi RAG / Song song & Claim Edges
+    document.getElementById("btn-view-matrix").addEventListener("click", function () { switchSimViewMode("matrix"); });
+    document.getElementById("btn-view-rag").addEventListener("click", function () { switchSimViewMode("rag"); });
+    document.getElementById("btn-view-split").addEventListener("click", function () { switchSimViewMode("split"); });
+    document.getElementById("chk-show-claim-edges").addEventListener("change", function () {
+        appState.showClaimEdges = this.checked;
+        refreshActiveRag();
+    });
+
+    document.getElementById("chk-live-banker").addEventListener("change", function () {
+        appState.liveUseBanker = this.checked;
+        if (appState.simMode === "live" && appState.schedulerState) {
+            renderLiveSchedulerFrame(getLatestTickSummary());
+        }
+    });
+    document.getElementById("btn-live-next-tick").addEventListener("click", function () { handleLiveNextTick(false); });
+    document.getElementById("btn-live-auto-tick").addEventListener("click", handleLiveToggleAutoTick);
+    document.getElementById("btn-live-reset").addEventListener("click", handleLiveReset);
+
+    // Floating Control Dock controls
+    document.getElementById("btn-toggle-floating-dock").addEventListener("click", function () {
+        appState.isFloatingControls = !appState.isFloatingControls;
+        renderFloatingDockVisibility();
+        if (appState.isFloatingControls === true) {
+            renderFloatingControlDock(getLatestTickSummary());
+        }
+    });
+    document.getElementById("btn-dock-collapse").addEventListener("click", function () {
+        appState.isFloatingCollapsed = !appState.isFloatingCollapsed;
+        renderFloatingDockVisibility();
+    });
+    document.getElementById("btn-dock-step-prev").addEventListener("click", stepPrev);
+    document.getElementById("btn-dock-play-pause").addEventListener("click", togglePlayPause);
+    document.getElementById("btn-dock-step-next").addEventListener("click", stepNext);
+    document.getElementById("btn-dock-step-reset").addEventListener("click", resetSimulation);
+    document.getElementById("btn-dock-live-next").addEventListener("click", function () { handleLiveNextTick(false); });
+    document.getElementById("btn-dock-live-auto").addEventListener("click", handleLiveToggleAutoTick);
+    document.getElementById("btn-dock-live-reset").addEventListener("click", handleLiveReset);
+
     let speedSlider = document.getElementById("speed-slider");
     let speedLabel = document.getElementById("speed-label");
+    let liveSpeedSlider = document.getElementById("live-speed-slider");
+    let liveSpeedLabel = document.getElementById("live-speed-label");
+    let dockSpeedSlider = document.getElementById("dock-speed-slider");
+    let dockSpeedLabel = document.getElementById("dock-speed-label");
+
+    function updateSharedSpeed(ms) {
+        if (speedSlider) speedSlider.value = String(ms);
+        if (speedLabel) speedLabel.textContent = ms + "ms";
+        if (liveSpeedSlider) liveSpeedSlider.value = String(ms);
+        if (liveSpeedLabel) liveSpeedLabel.textContent = ms + "ms";
+        if (dockSpeedSlider) dockSpeedSlider.value = String(ms);
+        if (dockSpeedLabel) dockSpeedLabel.textContent = ms + "ms";
+        setAnimationSpeed(ms);
+        if (appState.isLiveRunning === true) {
+            if (appState.liveTimerId !== null) {
+                clearInterval(appState.liveTimerId);
+            }
+            appState.liveTimerId = setInterval(function () {
+                handleLiveNextTick(true);
+            }, appState.speedMs);
+        }
+    }
+
     if (speedSlider) {
         speedSlider.value = String(APP_CONFIG.DEFAULT_SPEED_MS);
         speedSlider.addEventListener("input", function () {
-            let ms = parseInt(this.value, 10);
-            if (speedLabel) speedLabel.textContent = ms + "ms";
-            setAnimationSpeed(ms);
+            updateSharedSpeed(parseInt(this.value, 10));
+        });
+    }
+    if (liveSpeedSlider) {
+        liveSpeedSlider.value = String(APP_CONFIG.DEFAULT_SPEED_MS);
+        liveSpeedSlider.addEventListener("input", function () {
+            updateSharedSpeed(parseInt(this.value, 10));
+        });
+    }
+    if (dockSpeedSlider) {
+        dockSpeedSlider.value = String(APP_CONFIG.DEFAULT_SPEED_MS);
+        dockSpeedSlider.addEventListener("input", function () {
+            updateSharedSpeed(parseInt(this.value, 10));
         });
     }
 
@@ -590,12 +897,18 @@ function initApp() {
             let idx = parseInt(e.target.getAttribute("data-index"), 10);
             let tc = masterTestSuite[idx];
             if (tc) {
+                pauseAnimation();
+                stopLiveAutoTick();
+                appState.simMode = "step";
+                renderSimulationModeUI("step");
                 appState.isEditMode = false;
                 setSystemState(tc.inputState, []);
+                appState.schedulerState = createInitialSchedulerState(appState.currentSystemState);
                 renderSimulationWorkspace(appState.currentSystemState, null, false, false);
                 renderQuickRequests([]);
                 renderStatusBanner(null, "", "", []);
                 renderNoBankerComparison(null);
+                renderStepCounter(-1, 0);
                 clearLogPanel();
                 if (tc.requestPayload && tc.requestPayload.requestVector) {
                     setRequestFormValues(tc.requestPayload.processId, tc.requestPayload.requestVector);
@@ -609,6 +922,8 @@ function initApp() {
     renderProjectInfoTab();
 
     // Nap kich ban mac dinh tai Tab 2
+    renderSimulationModeUI(appState.simMode);
+    renderSimulationViewModeUI(appState.simViewMode);
     loadScenario(SIMULATOR_SCENARIOS[0].state.scenarioId);
 }
 

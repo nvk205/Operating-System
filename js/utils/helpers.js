@@ -30,6 +30,25 @@ export function copyStringArray(source, len) {
     return dest;
 }
 
+export function copyDomainMeta(meta) {
+    if (!meta) {
+        return {
+            domainLabel: "Hệ điều hành (OS Kernel)",
+            resourceUnit: "đơn vị tài nguyên",
+            processActionVerb: "cấp phát",
+            poolLabel: "kho tài nguyên",
+            entityLabel: "Tiến trình"
+        };
+    }
+    return {
+        domainLabel: meta.domainLabel || "Hệ điều hành",
+        resourceUnit: meta.resourceUnit || "đơn vị",
+        processActionVerb: meta.processActionVerb || "cấp phát",
+        poolLabel: meta.poolLabel || "kho tài nguyên",
+        entityLabel: meta.entityLabel || "Tiến trình"
+    };
+}
+
 export function cloneSystemState(state) {
     let n = state.n;
     let m = state.m;
@@ -37,6 +56,7 @@ export function cloneSystemState(state) {
         scenarioId: state.scenarioId || "custom",
         title: state.title || "Trang thai tuy chinh",
         description: state.description || "",
+        domainMeta: copyDomainMeta(state.domainMeta),
         n: n,
         m: m,
         processNames: state.processNames ? copyStringArray(state.processNames, n) : buildDefaultProcessNames(n),
