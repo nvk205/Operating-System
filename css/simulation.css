@@ -946,6 +946,10 @@
     border-top-color: #2563eb;
 }
 
+.leg-return {
+    border-top: 2.5px dashed #16a34a;
+}
+
 .leg-request {
     border-top-color: #ea580c;
 }

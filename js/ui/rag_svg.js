@@ -314,6 +314,7 @@ export function renderResourceAllocationGraph(containerId, systemState, options)
     defs.appendChild(createArrowMarker("rag-arrow-assign", "#2563eb"));
     defs.appendChild(createArrowMarker("rag-arrow-request", "#ea580c"));
     defs.appendChild(createArrowMarker("rag-arrow-claim", "#94a3b8"));
+    defs.appendChild(createArrowMarker("rag-arrow-return", "#16a34a"));
     defs.appendChild(createArrowMarker("rag-arrow-deadlock", "#dc2626"));
     svg.appendChild(defs);
 
@@ -338,9 +339,11 @@ export function renderResourceAllocationGraph(containerId, systemState, options)
     botLabel.textContent = "TIẾN TRÌNH (Processes)";
     svg.appendChild(botLabel);
 
-    // 4. Ve cac canh (thu tu: Claim -> Assignment thuong -> Request thuong -> Deadlock edges tren cung)
+    // 4. Ve cac canh (thu tu: Claim -> Assignment -> Request -> Return / Deadlock edges tren cung)
     if (showClaimEdges === true) {
         for (let i = 0; i < n; i++) {
+            let isStepDone = (activeStepLog && activeStepLog.finishState && activeStepLog.finishState[i] === true);
+            if (isStepDone) continue;
             for (let j = 0; j < m; j++) {
                 if (need[i][j] > 0) {
                     let offset = hasRequestEdgeMap[i + "-" + j] ? 28 : 14;
@@ -362,15 +365,33 @@ export function renderResourceAllocationGraph(containerId, systemState, options)
     }
 
     let deadlockAssignEdges = [];
+    let returnAssignEdges = [];
     for (let i = 0; i < n; i++) {
+        let isFinishedInStep = (activeStepLog && activeStepLog.finishState && activeStepLog.finishState[i] === true);
+        let isJustSelectedInStep = (activeStepLog && activeStepLog.processId === i && activeStepLog.status === "SELECTED");
+
         for (let j = 0; j < m; j++) {
             let allocAmt = allocation[i][j];
             if (allocAmt > 0) {
                 let isDlAssign = isDeadlocked && (deadlockedSet[i] === true) && (deadlockedResSet[j] === true || Object.keys(deadlockedResSet).length === 0);
                 let pName = systemState.processNames[i] || ("P" + i);
                 let rName = systemState.resourceNames[j] || ("R" + j);
+
                 if (isDlAssign) {
                     deadlockAssignEdges.push({ i: i, j: j, allocAmt: allocAmt, pName: pName, rName: rName });
+                } else if (isJustSelectedInStep) {
+                    returnAssignEdges.push({ i: i, j: j, allocAmt: allocAmt, pName: pName, rName: rName });
+                } else if (isFinishedInStep) {
+                    // Tien trinh da hoan thanh truoc do: lam mo net dut mau xam nhat, an nhan so luong
+                    drawCurvedEdge(svg, resNodes[j], procNodes[i], 14, {
+                        stroke: "#94a3b8",
+                        strokeWidth: 1.3,
+                        markerId: "rag-arrow-claim",
+                        dashArray: "4,4",
+                        opacity: 0.22,
+                        label: "",
+                        tooltip: pName + " đã hoàn thành và trả lại " + allocAmt + " " + rName + " về Work"
+                    });
                 } else {
                     drawCurvedEdge(svg, resNodes[j], procNodes[i], 14, {
                         stroke: "#2563eb",
@@ -402,6 +423,21 @@ export function renderResourceAllocationGraph(containerId, systemState, options)
         }
     }
 
+    // Ve cac canh tra tai nguyen mau xanh la (P_i -> R_j) khi P_i vua duoc chon o buoc hien tai
+    for (let k = 0; k < returnAssignEdges.length; k++) {
+        let ret = returnAssignEdges[k];
+        drawCurvedEdge(svg, procNodes[ret.i], resNodes[ret.j], 14, {
+            stroke: "#16a34a",
+            strokeWidth: 2.4,
+            markerId: "rag-arrow-return",
+            dashArray: "5,3",
+            label: "+" + ret.allocAmt + " trả",
+            labelBg: "#f0fdf4",
+            labelColor: "#15803d",
+            tooltip: "Thu hồi: " + ret.pName + " vừa hoàn thành và trả +" + ret.allocAmt + " " + ret.rName + " về Work"
+        });
+    }
+
     // Ve cac canh Deadlock do dam noi bat tren cung
     for (let k = 0; k < deadlockAssignEdges.length; k++) {
         let de = deadlockAssignEdges[k];
@@ -428,18 +464,24 @@ export function renderResourceAllocationGraph(containerId, systemState, options)
         });
     }
 
-    // 5. Ve dinh Tai nguyen (Hinh chu nhat + cac cham the hien Available vs Allocated)
+    // 5. Ve dinh Tai nguyen (Hinh chu nhat + cac cham the hien Available/Work vs Allocated)
+    let isStepMode = (activeStepLog !== null && activeStepLog !== undefined);
     for (let j = 0; j < m; j++) {
         let node = resNodes[j];
         let totalInst = resource[j];
-        let availInst = available[j];
+        let availInst = (isStepMode && activeStepLog.workAfter) ? activeStepLog.workAfter[j] : available[j];
         let usedInst = totalInst - availInst;
         if (usedInst < 0) usedInst = 0;
+
+        let workDelta = 0;
+        if (isStepMode && activeStepLog.status === "SELECTED" && activeStepLog.workBefore) {
+            workDelta = availInst - activeStepLog.workBefore[j];
+        }
 
         let rFullName = systemState.resourceNames[j] || ("R" + j);
         let isResDeadlocked = isDeadlocked && (deadlockedResSet[j] === true);
         let isShortage = false;
-        if (activeStepLog && activeStepLog.shortageCols) {
+        if (isStepMode && activeStepLog.status === "WAITING" && activeStepLog.shortageCols) {
             for (let s = 0; s < activeStepLog.shortageCols.length; s++) {
                 if (activeStepLog.shortageCols[s] === j) {
                     isShortage = true;
@@ -447,13 +489,19 @@ export function renderResourceAllocationGraph(containerId, systemState, options)
                 }
             }
         }
+        let isReclaimed = (!isResDeadlocked && !isShortage && workDelta > 0);
 
-        let rectStroke = isResDeadlocked ? "#dc2626" : (isShortage ? "#d97706" : "#334155");
-        let rectFill = isResDeadlocked ? "#fef2f2" : (isShortage ? "#fffbeb" : "#f8fafc");
+        let rectStroke = isResDeadlocked
+            ? "#dc2626"
+            : (isShortage ? "#dc2626" : (isReclaimed ? "#16a34a" : "#334155"));
+        let rectFill = isResDeadlocked
+            ? "#fef2f2"
+            : (isShortage ? "#fef2f2" : (isReclaimed ? "#f0fdf4" : "#f8fafc"));
+        let rectStrokeW = (isResDeadlocked || isShortage || isReclaimed) ? "2.4" : "1.8";
 
         let g = createSvgEl("g", {});
         let title = createSvgEl("title", {});
-        title.textContent = rFullName + " (R" + j + ") — Rảnh: " + availInst + " / Tổng: " + totalInst + " (Đang cấp: " + usedInst + ")";
+        title.textContent = rFullName + " (R" + j + ") — " + (isStepMode ? "Work: " : "Rảnh: ") + availInst + " / Tổng: " + totalInst + " (Đang giữ: " + usedInst + ")";
         g.appendChild(title);
 
         let rect = createSvgEl("rect", {
@@ -464,7 +512,7 @@ export function renderResourceAllocationGraph(containerId, systemState, options)
             rx: 6,
             fill: rectFill,
             stroke: rectStroke,
-            "stroke-width": isResDeadlocked ? "2.5" : "1.8"
+            "stroke-width": rectStrokeW
         });
         g.appendChild(rect);
 
@@ -475,7 +523,7 @@ export function renderResourceAllocationGraph(containerId, systemState, options)
             "text-anchor": "middle",
             "font-size": "11.5",
             "font-weight": "700",
-            fill: isResDeadlocked ? "#991b1b" : "#0f172a"
+            fill: (isResDeadlocked || isShortage) ? "#991b1b" : (isReclaimed ? "#15803d" : "#0f172a")
         });
         resTitle.textContent = truncateLabel("R" + j + ": " + rFullName, 14);
         g.appendChild(resTitle);
@@ -527,16 +575,28 @@ export function renderResourceAllocationGraph(containerId, systemState, options)
             }
         }
 
-        // Thong so Available / Total nho duoi day hop
+        // Thong so Work / Ranh nho duoi day hop
         let statTxt = createSvgEl("text", {
             x: node.x.toFixed(1),
             y: (node.y + node.hh - 5).toFixed(1),
             "text-anchor": "middle",
             "font-size": "9.5",
             "font-weight": "700",
-            fill: availInst === 0 ? "#b91c1c" : "#334155"
+            fill: (availInst === 0 || isShortage) ? "#b91c1c" : "#334155"
         });
-        statTxt.textContent = "Rảnh " + availInst + "/" + totalInst;
+        if (isStepMode) {
+            statTxt.textContent = "Work: " + availInst + "/" + totalInst;
+            if (workDelta > 0) {
+                let deltaSpan = createSvgEl("tspan", {
+                    fill: "#15803d",
+                    "font-weight": "800"
+                });
+                deltaSpan.textContent = " (+" + workDelta + ")";
+                statTxt.appendChild(deltaSpan);
+            }
+        } else {
+            statTxt.textContent = "Rảnh " + availInst + "/" + totalInst;
+        }
         g.appendChild(statTxt);
 
         svg.appendChild(g);
@@ -559,39 +619,38 @@ export function renderResourceAllocationGraph(containerId, systemState, options)
         let stroke = "#475569";
         let strokeW = "2";
         let opacity = "1";
-        let statusTag = "";
+        let activeStatusTag = "";
         let statusColor = "#475569";
 
         if (isProcDeadlocked) {
             fill = "#fee2e2";
             stroke = "#dc2626";
             strokeW = "3";
-            statusTag = "Deadlock";
+            activeStatusTag = "Deadlock";
             statusColor = "#b91c1c";
         } else if (isSelected) {
             fill = "#dcfce7";
             stroke = "#16a34a";
             strokeW = "3";
-            statusTag = "Selected";
+            activeStatusTag = "Selected";
             statusColor = "#15803d";
         } else if (isWaiting) {
             fill = "#fef3c7";
             stroke = "#d97706";
             strokeW = "2.5";
-            statusTag = "Wait";
+            activeStatusTag = "Waiting";
             statusColor = "#b45309";
         } else if (isDone) {
             fill = "#f0fdf4";
             stroke = "#86efac";
             strokeW = "2";
             opacity = "0.85";
-            statusTag = "Done";
-            statusColor = "#15803d";
         }
 
         let g = createSvgEl("g", { opacity: opacity });
         let title = createSvgEl("title", {});
-        title.textContent = pFullName + " (P" + i + ") — " + (statusTag || "Đang chạy");
+        let tooltipStatus = activeStatusTag || (isDone ? "Done" : "Đang chạy");
+        title.textContent = pFullName + " (P" + i + ") — " + tooltipStatus;
         g.appendChild(title);
 
         let circle = createSvgEl("circle", {
@@ -628,21 +687,33 @@ export function renderResourceAllocationGraph(containerId, systemState, options)
             g.appendChild(doneSub);
         }
 
-        // Nhan ten day du (neu khac P_i) hoac trang thai ben duoi hinh tron
-        let bottomCaption = pFullName !== ("P" + i)
-            ? truncateLabel(pFullName, 12)
-            : statusTag;
-        if (bottomCaption) {
-            let capEl = createSvgEl("text", {
+        // Chi giu Done ben trong vong tron; ben duoi chi hien ten day du hoac trang thai noi bat (Selected/Waiting/Deadlock)
+        let hasCustomName = (pFullName !== ("P" + i));
+        let nextLineY = node.y + node.r + 13;
+        if (hasCustomName) {
+            let nameCap = createSvgEl("text", {
                 x: node.x.toFixed(1),
-                y: (node.y + node.r + 14).toFixed(1),
+                y: nextLineY.toFixed(1),
                 "text-anchor": "middle",
                 "font-size": "10",
-                "font-weight": statusTag ? "700" : "600",
-                fill: statusTag ? statusColor : "#475569"
+                "font-weight": "600",
+                fill: "#475569"
             });
-            capEl.textContent = bottomCaption;
-            g.appendChild(capEl);
+            nameCap.textContent = truncateLabel(pFullName, 14);
+            g.appendChild(nameCap);
+            nextLineY = nextLineY + 12;
+        }
+        if (activeStatusTag !== "") {
+            let statusCap = createSvgEl("text", {
+                x: node.x.toFixed(1),
+                y: nextLineY.toFixed(1),
+                "text-anchor": "middle",
+                "font-size": "10",
+                "font-weight": "700",
+                fill: statusColor
+            });
+            statusCap.textContent = activeStatusTag;
+            g.appendChild(statusCap);
         }
 
         svg.appendChild(g);
